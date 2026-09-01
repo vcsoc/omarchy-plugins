@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "timez",
+  "name": "Timez",
+  "version": "1.0.0",
+  "author": "Omarchy Community",
+  "description": "Glanceable world clocks with time travel",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Timez",
+    "description": "World clocks with labels, emoji, and a meeting-planning slider",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "center",
+    "defaults": {
+      "zones": "[{\"timezone\":\"America/New_York\",\"label\":\"New York\",\"emoji\":\"🗽\"},{\"timezone\":\"Europe/London\",\"label\":\"London\",\"emoji\":\"🇬🇧\"},{\"timezone\":\"Asia/Tokyo\",\"label\":\"Tokyo\",\"emoji\":\"🇯🇵\"}]",
+      "timeFormat": "auto",
+      "showLabels": true
+    },
+    "schema": [
+      {"key": "timeFormat", "type": "enum", "label": "Time format", "options": ["auto", "24h", "12h"]},
+      {"key": "showLabels", "type": "boolean", "label": "Show labels in bar"}
+    ]
+  }
+}
