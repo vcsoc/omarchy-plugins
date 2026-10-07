@@ -153,20 +153,30 @@ Panel {
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
+  function setCenterHoverRevealSuppressed(value) {
+    // PluginBarApi exposes a read-only property and a setter method.
+    // Cosmetic bar cleanup must never prevent releasing the input overlay.
+    try {
+      if (root.bar && typeof root.bar.setCenterHoverRevealSuppressed === "function")
+        root.bar.setCenterHoverRevealSuppressed(value)
+    } catch (error) {
+      console.warn("Timez: could not update bar hover state: " + error)
+    }
+  }
+
   function open() {
     refresh()
     controller.show()
     Qt.callLater(function() {
-      if (root.opened && root.bar && "centerHoverRevealSuppressed" in root.bar)
-        root.bar.centerHoverRevealSuppressed = true
+      if (root.opened) root.setCenterHoverRevealSuppressed(true)
     })
   }
 
   function close() {
-    if (editingZone) cancelAdd()
-    if (root.bar && "centerHoverRevealSuppressed" in root.bar)
-      root.bar.centerHoverRevealSuppressed = false
+    // Release keyboard/pointer ownership before any optional UI cleanup.
     controller.hide()
+    root.setCenterHoverRevealSuppressed(false)
+    if (editingZone) cancelAdd()
   }
 
   function toggle() { opened ? close() : open() }
