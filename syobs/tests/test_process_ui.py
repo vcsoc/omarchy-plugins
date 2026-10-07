@@ -1,0 +1,189 @@
+"""Optional display test: SYOBS_GTK_TESTS=1 python3 -m unittest discover -s syobs/tests."""
+import os
+import sys
+import time
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from ui import Gtk,GLib,Window
+from process_view import ProcessPanel
+import processes
+import vms
+from device_views import VmPanel
+
+
+@unittest.skipUnless(os.environ.get('SYOBS_GTK_TESTS')=='1','requires a GTK display')
+class ProcessUiTests(unittest.TestCase):
+    def test_sort_filter_selection_and_cancel_are_safe(self):
+        application=Gtk.Application(application_id='org.vcsoc.syobstasktest'); application.register(None)
+        window=Window(application,'SyObs task UI test'); panel=ProcessPanel(window); window.rows.append(panel); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            deadline=time.monotonic()+.2
+            while time.monotonic()<deadline:
+                while context.pending(): context.iteration(False)
+                time.sleep(.005)
+        def task(pid,ticks):
+            return dict(pid=pid,ppid=1,start=20,uid=os.getuid(),user='test',name=f'Task {pid}',label=f'Task {pid}',exe=f'/test/{pid}',command=f'/test/{pid}',ticks=ticks,memory=1024,io=(0,0),threads=1,state='S')
+        old={111111:task(111111,0),222222:task(222222,0)}
+        try:
+            panel.raw=processes.metrics({111111:task(111111,50),222222:task(222222,1)},old,1,cpus=4); panel.populate(); pump()
+            panel.selection.set_selected(0); selected=panel.selection.get_selected_item()
+            self.assertEqual(selected.payload['pid'],111111)
+            panel.highlight_contributors({(222222,20)}); pump()
+            self.assertIs(panel.selection.get_selected_item(),selected)
+            self.assertTrue(any(item.get_child().has_css_class('syobs-chart-match') for item in panel.bound_cells.values()))
+            panel.highlight_contributors({(222222,21)}); pump()
+            self.assertFalse(any(item.get_child().has_css_class('syobs-chart-match') for item in panel.bound_cells.values()))
+            cell=next(item for item in panel.bound_cells.values() if item.get_item() is selected)
+            panel.show_context(cell,5,5); pump()
+            menu=panel.context_menu.get_child()
+            self.assertEqual(menu.get_first_child().get_label(),'Pause')
+            self.assertEqual(menu.get_last_child().get_label(),'Kill')
+            panel.context_menu.popdown(); pump()
+            panel.raw=processes.metrics({111111:task(111111,1),222222:task(222222,50)},old,1,cpus=4); panel.populate(); pump()
+            self.assertIs(panel.selection.get_selected_item(),selected)
+            panel.data_fresh=False; panel.selected_changed()
+            self.assertFalse(panel.end.get_sensitive())
+            with patch.object(processes,'terminate') as stop:
+                panel.confirm(False); stop.assert_not_called()
+            panel.data_fresh=True; panel.selected_changed()
+            with patch.object(processes,'terminate') as stop:
+                panel.confirm(False); pump()
+                windows=Gtk.Window.get_toplevels()
+                dialog=next(windows.get_item(i) for i in range(windows.get_n_items()) if isinstance(windows.get_item(i),Gtk.MessageDialog))
+                dialog.response(Gtk.ResponseType.CANCEL); pump(); stop.assert_not_called()
+            # A root-owned managed VM uses Docker controls, never raw PID
+            # signaling. Opening/cancelling force confirmation has no effect.
+            panel.vm_panel=VmPanel(window)
+            selected.payload={**selected.payload,'vm':{'id':'a'*64,'name':'omarchy-windows','label':'Windows VM','manager':'docker','error':None,'started':'boot'},'uid':0}
+            panel.selected_changed()
+            self.assertEqual(panel.end.get_label(),'Shut down VM…')
+            self.assertTrue(panel.end.get_sensitive())
+            with patch.object(vms,'stop') as stop,patch.object(processes,'terminate') as signal_task:
+                panel.confirm(True); pump()
+                windows=Gtk.Window.get_toplevels()
+                dialog=next(windows.get_item(i) for i in range(windows.get_n_items()) if isinstance(windows.get_item(i),Gtk.MessageDialog) and windows.get_item(i).get_visible())
+                button=dialog.get_widget_for_response(Gtk.ResponseType.OK)
+                self.assertFalse(button.get_sensitive())
+                entry=dialog.get_content_area().get_last_child()
+                self.assertIsInstance(entry,Gtk.Entry)
+                entry.set_text('wrong'); self.assertFalse(button.get_sensitive())
+                entry.set_text('omarchy-windows'); self.assertTrue(button.get_sensitive())
+                dialog.response(Gtk.ResponseType.CANCEL); pump()
+                stop.assert_not_called(); signal_task.assert_not_called()
+            panel.search.set_text('222222'); panel.refilter(); pump()
+            self.assertEqual(panel.filtered.get_n_items(),1)
+            self.assertEqual(panel.filtered.get_item(0).payload['pid'],222222)
+            self.assertIsNone(panel.selection.get_selected_item())
+            self.assertFalse(panel.end.get_sensitive())
+        finally: panel.closed=True; window.close(); pump()
+
+    def test_select_window_pid_uses_exact_member_and_reveals_filtered_row(self):
+        application=Gtk.Application(application_id='org.vcsoc.syobswindowtest'); application.register(None)
+        window=Window(application,'SyObs window picker test'); panel=ProcessPanel(window); window.set_child(panel); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            while context.pending(): context.iteration(False)
+        def task(pid):
+            return dict(pid=pid,ppid=1,start=20,uid=os.getuid(),user='test',name=f'Task {pid}',label=f'Task {pid}',exe=f'/test/{pid}',command=f'/test/{pid}',ticks=0,memory=1024,io=(0,0),threads=1,state='S')
+        try:
+            raw={111111:task(111111),222222:task(222222)}
+            panel.raw=processes.metrics(raw,{},0,cpus=4); panel.populate(); pump()
+            panel.search.set_text('111111'); pump()
+            self.assertTrue(panel.select_window_pid(222222)); pump()
+            self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+            self.assertEqual(panel.search.get_text(),'')
+            self.assertFalse(panel.select_window_pid(333333))
+            self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+        finally: panel.closed=True; window.close(); pump()
+
+    def test_dashboard_navigation_and_shared_charts(self):
+        from app import build
+        application=Gtk.Application(application_id='org.vcsoc.syobsdashboardtest'); application.register(None)
+        window=Window(application,'Dashboard test'); build(window); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            deadline=time.monotonic()+.2
+            while time.monotonic()<deadline:
+                while context.pending(): context.iteration(False)
+                time.sleep(.005)
+        pump()
+        try:
+            self.assertEqual(window.pages.get_visible_child_name(),'dashboard')
+            dashboard=window.pages.get_visible_child()
+            self.assertIs(dashboard.get_start_child(),window.process_panel)
+            rail=window.box.get_first_child(); toggle=rail.get_first_child()
+            self.assertEqual(toggle.get_tooltip_text(),'Expand navigation')
+            toggle.emit('clicked')
+            self.assertEqual(toggle.get_tooltip_text(),'Collapse navigation')
+            toggle.emit('clicked')
+            for page in ('tasks','performance','graphics','dashboard'):
+                window.pages.set_visible_child_name(page)
+                self.assertEqual(window.pages.get_visible_child_name(),page)
+            self.assertIs(dashboard.get_start_child(),window.process_panel)
+            self.assertIsNotNone(window.chart_widgets['cpu'].get_parent())
+        finally:
+            window.close(); pump()
+
+    def test_target_button_picks_hyprland_window_without_process_action(self):
+        from app import build
+        import window_picker
+        application=Gtk.Application(application_id='org.vcsoc.syobspickertest'); application.register(None)
+        window=Window(application,'Window target button test'); build(window); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            deadline=time.monotonic()+.5
+            while time.monotonic()<deadline:
+                while context.pending(): context.iteration(False)
+                time.sleep(.005)
+        try:
+            window.sampler.close()
+            task=dict(pid=222222,ppid=1,start=20,uid=os.getuid(),user='test',name='Target',label='Target',exe='/test/target',command='target',ticks=0,memory=1024,io=(0,0),threads=1,state='S')
+            panel=window.process_panel
+            panel.raw=processes.metrics({222222:task},{},0); panel.populate(); pump()
+            target=window.toolbar.get_last_child().get_prev_sibling()
+            self.assertIn('Hold this icon',target.get_tooltip_text())
+            client={'pid':222222,'address':'0x222','class':'test','title':'Target'}
+            controllers=target.observe_controllers()
+            gesture=next(controllers.get_item(i) for i in range(controllers.get_n_items())
+                         if isinstance(controllers.get_item(i),Gtk.GestureClick))
+            with patch.object(window_picker,'DragWatcher') as Watcher,patch.object(processes,'terminate') as stop:
+                gesture.emit('pressed',1,2.0,2.0); pump()
+                self.assertIsNone(panel.selection.get_selected_item())  # motion alone cannot select
+                self.assertTrue(target.has_css_class('suggested-action'))
+                Watcher.call_args.args[0](client)  # explicit compositor release notification
+                pump()
+                self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+                self.assertFalse(target.has_css_class('suggested-action'))
+                Watcher.return_value.stop.assert_called_once()
+                # GTK may retain the Wayland pointer grab and deliver release
+                # locally; that route must target by compositor cursor too.
+                panel.selection.set_selected(Gtk.INVALID_LIST_POSITION)
+                with patch.object(window_picker,'window_at_pointer',return_value=client):
+                    gesture.emit('pressed',1,2.0,2.0); pump()
+                    self.assertIsNone(panel.selection.get_selected_item())
+                    gesture.emit('released',1,80.0,80.0); pump()
+                    self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+                stop.assert_not_called()
+        finally: window.close(); pump()
+
+    def test_initial_cpu_warmup_keeps_view_at_top(self):
+        application=Gtk.Application(application_id='org.vcsoc.syobsscrolltest'); application.register(None)
+        window=Window(application,'SyObs scroll test'); panel=ProcessPanel(window); window.set_child(panel); window.set_default_size(1000,400); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            deadline=time.monotonic()+.3
+            while time.monotonic()<deadline:
+                while context.pending(): context.iteration(False)
+                time.sleep(.005)
+        raw={pid:dict(pid=pid,ppid=1,start=20,uid=os.getuid(),user='test',name=f'Task {pid}',label=f'Task {pid}',exe=f'/test/{pid}',command=f'/test/{pid}',ticks=0,memory=1024,io=(0,0),threads=1,state='S') for pid in range(10000,10100)}
+        try:
+            panel.raw=processes.metrics(raw,{},0,cpus=4); panel.populate(); pump()
+            busy={pid:{**item,'ticks':pid-10000} for pid,item in raw.items()}
+            panel.raw=processes.metrics(busy,raw,1,cpus=4); panel.populate(); pump()
+            self.assertEqual(panel.sorted.get_item(0).payload['pid'],10099)
+            self.assertLessEqual(panel.scroller.get_vadjustment().get_value(),1)
+            self.assertIsNone(panel.selection.get_selected_item())
+        finally: panel.closed=True; window.close(); pump()

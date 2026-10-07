@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "syobs",
+  "name": "SyObs",
+  "version": "0.6.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Compact operator dashboard with keyboard navigation, independent telemetry polling, GPU graphs and safe task/VM controls",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "SyObs",
+    "description": "Open SyObs",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

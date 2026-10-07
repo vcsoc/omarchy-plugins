@@ -1,0 +1,29 @@
+{
+  "config": [
+    {
+      "path": "global-radio/state.json",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "7dc8c5be4d827c26798425cccb1d988b372ff52fe6f9b3ed12762e85a57c94a2",
+    "GlobalRadio.qml": "9801a43c38bd30180674f925e3ff00c2bbc7541311fcafbae4f9e4ed8ec91430",
+    "Globe.qml": "1a568ebaaf2ecf123626f9636e46f99c42abd225d939f3275bf6ace60b88c400",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "README.md": "c62df1e7bb7c2246bbcf0b209dafd9225c450d07059dfa6ab021ccb49d3aa3b0",
+    "assets/MapData.js": "89be211e060c9caa2367e0a36d639c8ee59c734a60fd009f32506cd77d161ce7",
+    "assets/NOTICE.md": "45b6edd5d8a01746d3d296ac50fcb0c0820b192b7839b7a7da8c8d5e80332abc",
+    "assets/countries.json": "6ded71ecb0de5e0dea242f614e95ed4bfca0897a5aece12c1738b9af9bb72577",
+    "global_radio.py": "cd3cc5b1f5b24b03d113ffaf8f94112c5531a6cb0655fda53f19160a18234028",
+    "install.sh": "7f0e2371430a5e15195cbb0efd3d4f26869c505699cbddae675fe42a580489d4",
+    "manifest.json": "54731cd0393bf27d3c36cb8ba53b9977ab0ebfa98ad8bff0327469d431e7d329",
+    "uninstall.sh": "5c0c16fc3d00d8a8faeba8b6bfbf4024d9ec092745c89371e23c7d3be6b3674f"
+  },
+  "id": "global-radio",
+  "install": "install.sh",
+  "name": "Global Radio",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "1.0.0"
+}

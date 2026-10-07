@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "global-radio",
+  "name": "Global Radio",
+  "version": "1.0.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Discover and play internet radio stations from around the world",
+  "keywords": ["radio", "world", "music", "mpv"],
+  "kinds": ["overlay", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "GlobalRadio.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Global Radio",
+    "description": "Browse and play worldwide internet radio",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
