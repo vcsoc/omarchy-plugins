@@ -2,7 +2,8 @@
 import time
 import os
 import threading
-from ui import Gtk,GLib
+from ui import Gtk,GLib,Gdk,state_dir,load,save
+from gi.repository import GdkPixbuf
 from process_view import ProcessPanel
 from device_views import GpuPanel,VmPanel
 from sampling import Sampler
@@ -43,6 +44,14 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     header=Gtk.Box(spacing=8); body.append(header)
     title=Gtk.Label(label='Tasks',xalign=0,hexpand=True,ellipsize=3); title.add_css_class('syobs-page-title'); header.append(title)
     w.toolbar=header
+    title.set_tooltip_text('Drag to move the window')
+    move=Gtk.GestureClick(button=1)
+    def begin_move(gesture,count,x,y):
+        event=gesture.get_current_event()
+        surface=w.get_surface()
+        if event and isinstance(surface,Gdk.Toplevel):
+            surface.begin_move(event.get_device(),1,event.get_position()[1],event.get_position()[2],event.get_time())
+    move.connect('pressed',begin_move); title.add_controller(move)
     pause=w.button('Pause',lambda:toggle_pause(),header); pause.set_tooltip_text('Pause / resume sampling · Ctrl+P')
     interval=Gtk.DropDown.new_from_strings(['1 s','2 s','5 s']); interval.set_tooltip_text('Task/system sampling interval'); header.append(interval)
     w.button('Refresh',lambda:controller.refresh(),header).set_tooltip_text('Refresh once, even while paused · F5')
@@ -54,13 +63,26 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     picker_status.add_css_class('syobs-muted'); picker_status.set_visible(False)
     header.append(picker_status)
     tasks=ProcessPanel(w); graphics=GpuPanel(Chart); virtual=VmPanel(w)
-    picking={'watcher':None,'timer':None}
+    picking={'watcher':None,'timer':None,'window_cursor':None,'picker_cursor':None}
+    def targeting_cursor():
+        fallback=Gdk.Cursor.new_from_name('crosshair',None)
+        try:
+            theme=Gtk.IconTheme.get_for_display(w.get_display())
+            icon=theme.lookup_icon('find-location-symbolic',None,32,1,Gtk.TextDirection.NONE,Gtk.IconLookupFlags.FORCE_REGULAR)
+            file=icon.get_file()
+            if not file or not file.get_path(): return fallback
+            pixbuf=GdkPixbuf.Pixbuf.new_from_file_at_scale(file.get_path(),32,32,True)
+            texture=Gdk.Texture.new_for_pixbuf(pixbuf)
+            return Gdk.Cursor.new_from_texture(texture,texture.get_width()//2,texture.get_height()//2,fallback)
+        except (GLib.Error,TypeError): return fallback
     def stop_picker(message=None):
         timer=picking['timer']; picking['timer']=None
         if timer: GLib.source_remove(timer)
         watcher=picking['watcher']; picking['watcher']=None
         if watcher: watcher.stop()
         picker_status.set_visible(False)
+        w.set_cursor(picking['window_cursor']); picker.set_cursor(picking['picker_cursor'])
+        picking['window_cursor']=None; picking['picker_cursor']=None
         picker.remove_css_class('suggested-action')
         if message: w.message.set_text(message)
     def complete_target(item):
@@ -80,6 +102,8 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
         except (OSError,RuntimeError) as error:
             w.message.set_text(str(error)); return
         picking['watcher']=watcher
+        picking['window_cursor']=w.get_cursor(); picking['picker_cursor']=picker.get_cursor()
+        cursor=targeting_cursor(); w.set_cursor(cursor); picker.set_cursor(cursor)
         picker.add_css_class('suggested-action'); picker_status.set_visible(True)
         def timed_out():
             picking['timer']=None
@@ -107,7 +131,25 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     tasks.remove(tasks.alert); body.append(tasks.alert)
     pages=Gtk.Stack(vexpand=True,hexpand=True); pages.set_hhomogeneous(False); pages.set_vhomogeneous(False); body.append(pages)
     dashboard=Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL,wide_handle=True)
-    dashboard.set_start_child(tasks); dashboard.set_position(570)
+    dashboard.set_start_child(tasks)
+    layout_path=state_dir('syobs')/'layout.json'
+    try:
+        ratio=float(load(layout_path,{}).get('dashboard_split',0.6))
+        if not 0.1 <= ratio <= 0.9: ratio=0.6
+    except (OSError,ValueError,TypeError,AttributeError): ratio=0.6
+    split={'ratio':ratio,'ready':False,'restoring':False}
+    def restore_split(*_):
+        width=dashboard.get_width()
+        if width>1:
+            split['restoring']=True; dashboard.set_position(round(width*split['ratio'])); split['restoring']=False; split['ready']=True
+            return False
+        return True
+    def split_changed(*_):
+        width=dashboard.get_width()
+        if split['ready'] and not split['restoring'] and pages.get_visible_child_name()=='dashboard' and width>1:
+            split['ratio']=max(0.1,min(0.9,dashboard.get_position()/width))
+    dashboard.connect('notify::position',split_changed)
+    dashboard.add_tick_callback(lambda *_:restore_split())
     dashboard.set_shrink_start_child(True); dashboard.set_shrink_end_child(True)
     chart_column=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=12)
     chart_scroll=Gtk.ScrolledWindow(hexpand=True,vexpand=True)
@@ -155,6 +197,7 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     version=Gtk.Label(label='0.6',xalign=0); version.add_css_class('syobs-muted'); rail.append(version)
     def page_changed(*_):
         active=pages.get_visible_child_name()
+        split['ready']=False
         # A single set of live widgets/history is shared between the views.
         if tasks.get_parent()==dashboard: dashboard.set_start_child(None)
         elif tasks.get_parent()==task_page: task_page.remove(tasks)
@@ -168,6 +211,9 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
             if name==active: button.add_css_class('syobs-nav-active')
             else: button.remove_css_class('syobs-nav-active')
         title.set_text(dict((name,label) for name,label,_ in names).get(active,'SyObs'))
+        if active=='dashboard':
+            split['ready']=False
+            dashboard.add_tick_callback(lambda *_:restore_split())
     pages.connect('notify::visible-child-name',page_changed); page_changed()
     tasks.open_tasks=lambda:pages.set_visible_child_name('dashboard')
     tasks.open_gpu=lambda:pages.set_visible_child_name('graphics')
@@ -251,6 +297,8 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     timer=GLib.timeout_add(250,controller.tick)
     closing={'confirmed':False,'dialog':False}
     def shutdown():
+        try: save(layout_path,{'dashboard_split':split['ratio']})
+        except OSError: pass
         controller.close(); tasks.closed=True; virtual.closed=True; stop_picker(); GLib.source_remove(timer)
     def close(_):
         if (tasks.stopping or virtual.stopping) and not closing['confirmed']:

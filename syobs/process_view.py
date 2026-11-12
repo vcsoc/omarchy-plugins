@@ -33,7 +33,7 @@ class ProcessPanel(Gtk.Box):
     def __init__(self,window):
         super().__init__(orientation=Gtk.Orientation.VERTICAL,spacing=10,vexpand=True)
         self.window=window; self.items={}; self.raw=[]; self.query=''; self.closed=False; self.stopping=False
-        self.highlighted=frozenset(); self.bound_cells={}; self.context_menu=None
+        self.highlighted=frozenset(); self.bound_cells={}; self.context_menu=None; self.pinned=set()
         self.vm_panel=None; self.open_gpu=lambda:None; self.open_tasks=lambda:None; self.data_fresh=True
         css=Gtk.CssProvider(); css.load_from_data(b'''
           .syobs-metric { padding: 7px 8px; border-radius: 3px; }
@@ -65,7 +65,14 @@ class ProcessPanel(Gtk.Box):
         self.store=Gio.ListStore.new(Row)
         self.filter=Gtk.CustomFilter.new(lambda row,*_:self.matches(row.payload))
         self.filtered=Gtk.FilterListModel.new(self.store,self.filter)
-        self.sorted=Gtk.SortListModel.new(self.filtered,None)
+        self.unpinned_filter=Gtk.CustomFilter.new(lambda row,*_:row.payload['key'] not in self.pinned)
+        self.unpinned=Gtk.FilterListModel.new(self.filtered,self.unpinned_filter)
+        self.pinned_filter=Gtk.CustomFilter.new(lambda row,*_:row.payload['key'] in self.pinned)
+        self.pinned_model=Gtk.FilterListModel.new(self.store,self.pinned_filter)
+        self.sorted=Gtk.SortListModel.new(self.unpinned,None)
+        self.pinned_sorted=Gtk.SortListModel.new(self.pinned_model,None)
+        self.pinned_selection=Gtk.SingleSelection.new(self.pinned_sorted); self.pinned_selection.set_autoselect(False); self.pinned_selection.set_can_unselect(True)
+        self.pinned_view=Gtk.ColumnView.new(self.pinned_selection); self.pinned_view.add_css_class('syobs-tasks'); self.pinned_view.set_show_row_separators(True)
         self.selection=Gtk.SingleSelection.new(self.sorted); self.selection.set_autoselect(False); self.selection.set_can_unselect(True)
         self.view=Gtk.ColumnView.new(self.selection); self.view.add_css_class('syobs-tasks'); self.view.set_show_row_separators(True)
         self.columns={}
@@ -78,7 +85,11 @@ class ProcessPanel(Gtk.Box):
             column=Gtk.ColumnViewColumn.new(title,factory); column.set_resizable(True); column.set_expand(expand)
             sorter=Gtk.CustomSorter.new(lambda a,b,*_,key=key:self.compare(a.payload,b.payload,key)); column.set_sorter(sorter)
             self.view.append_column(column); self.columns[key]=column
-        self.sorted.set_sorter(self.view.get_sorter()); self.sort('cpu')
+            pinned_factory=Gtk.SignalListItemFactory()
+            pinned_factory.connect('setup',self.setup_cell,key); pinned_factory.connect('bind',self.bind_cell,key); pinned_factory.connect('unbind',self.unbind_cell)
+            pinned_column=Gtk.ColumnViewColumn.new(title,pinned_factory); pinned_column.set_resizable(True); pinned_column.set_expand(expand); self.pinned_view.append_column(pinned_column)
+        self.sorted.set_sorter(self.view.get_sorter()); self.pinned_sorted.set_sorter(self.view.get_sorter()); self.sort('cpu')
+        self.pinned_view.set_visible(False); self.append(self.pinned_view)
         scroll=Gtk.ScrolledWindow(vexpand=True,hexpand=True); scroll.set_child(self.view); self.append(scroll); self.scroller=scroll
         self.count=Gtk.Label(xalign=0,hexpand=True,ellipsize=3); self.count.add_css_class('syobs-muted'); actions.prepend(self.count); self.append(actions)
         self.selected=Gtk.Label(label='Select a task to inspect it or stop it. Click column headings to sort.',xalign=0,wrap=True,selectable=True); self.append(self.selected)
@@ -89,7 +100,8 @@ class ProcessPanel(Gtk.Box):
         self.search.connect('search-changed',lambda _:self.refilter())
         self.mine.connect('toggled',lambda _:self.refilter())
         self.mode.connect('notify::selected',lambda *_:self.populate())
-        self.selection.connect('notify::selected-item',lambda *_:self.selected_changed())
+        self.selection.connect('notify::selected-item',lambda *_:self.selection_changed(self.selection,self.pinned_selection))
+        self.pinned_selection.connect('notify::selected-item',lambda *_:self.selection_changed(self.pinned_selection,self.selection))
         self.filtered.connect('items-changed',lambda *_:self.update_count())
 
     def select_window_pid(self,pid):
@@ -102,12 +114,32 @@ class ProcessPanel(Gtk.Box):
         self.search.set_text('')
         self.mine.set_active(False)
         self.open_tasks()
-        index=window_picker.matching_row((self.sorted.get_item(i) for i in range(self.sorted.get_n_items())),pid)
+        row=next(row for row in self.items.values() if any(m['pid']==pid for m in row.payload['members']))
+        self.set_pinned(row,True)
+        index=window_picker.matching_row((self.pinned_sorted.get_item(i) for i in range(self.pinned_sorted.get_n_items())),pid)
         if index is None: return False
-        self.selection.set_selected(index)
-        if hasattr(self.view,'scroll_to'):
-            self.view.scroll_to(index,None,Gtk.ListScrollFlags.NONE,None)
+        self.pinned_selection.set_selected(index)
         return True
+
+    def selection_changed(self,selection,other):
+        if selection.get_selected_item() is not None: other.set_selected(Gtk.INVALID_LIST_POSITION)
+        self.selected_changed()
+
+    def selected_row(self):
+        return self.pinned_selection.get_selected_item() or self.selection.get_selected_item()
+
+    def set_pinned(self,row,pinned):
+        key=row.payload['key']
+        if pinned: self.pinned.add(key)
+        else: self.pinned.discard(key)
+        self.unpinned_filter.changed(Gtk.FilterChange.DIFFERENT)
+        self.pinned_filter.changed(Gtk.FilterChange.DIFFERENT)
+        self.pinned_view.set_visible(self.pinned_model.get_n_items()>0)
+        model=self.pinned_sorted if pinned else self.sorted
+        selection=self.pinned_selection if pinned else self.selection
+        for index in range(model.get_n_items()):
+            if model.get_item(index) is row:
+                selection.set_selected(index); break
 
     def sort(self,key):
         self.view.sort_by_column(self.columns[key],Gtk.SortType.DESCENDING); self.open_tasks()
@@ -154,12 +186,15 @@ class ProcessPanel(Gtk.Box):
     def show_context(self,item,x,y):
         row=item.get_item()
         if row is None: return
-        self.selection.set_selected(item.get_position())
+        selection=self.pinned_selection if row.payload['key'] in self.pinned else self.selection
+        selection.set_selected(item.get_position())
         if self.context_menu: self.context_menu.popdown()
         from gi.repository import Gdk
         menu=Gtk.Popover(); menu.set_parent(item.get_child()); self.context_menu=menu
         rect=Gdk.Rectangle(); rect.x=int(x); rect.y=int(y); rect.width=1; rect.height=1; menu.set_pointing_to(rect)
         box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4); menu.set_child(box)
+        pin=Gtk.Button(label='Unpin from top' if row.payload['key'] in self.pinned else 'Pin to top'); box.append(pin)
+        pin.connect('clicked',lambda _:(menu.popdown(),self.set_pinned(row,row.payload['key'] not in self.pinned)))
         paused=all(m['state'] in ('T','t') for m in row.payload['members'])
         allowed=self.data_fresh and not self.stopping and processes.can_terminate(row.payload['members'])
         for label,force,pause in [('Resume' if paused else 'Pause',False,not paused),('Kill',True,None)]:
@@ -167,7 +202,7 @@ class ProcessPanel(Gtk.Box):
             def activate(_,force=force,pause=pause):
                 menu.popdown()
                 # Keep the exact clicked row, even if sampling reorders the list.
-                if self.selection.get_selected_item() is row: self.confirm(force,pause)
+                if self.selected_row() is row: self.confirm(force,pause)
             button.connect('clicked',activate)
         def closed(popover):
             popover.unparent()
@@ -205,7 +240,7 @@ class ProcessPanel(Gtk.Box):
         if data.get('vm'): haystack+=' '+data['vm']['name']
         return self.query in haystack.casefold()
     def refilter(self):
-        self.query=self.search.get_text().strip().casefold(); self.filter.changed(Gtk.FilterChange.DIFFERENT); self.update_count(); self.selected_changed()
+        self.query=self.search.get_text().strip().casefold(); self.filter.changed(Gtk.FilterChange.DIFFERENT); self.pinned_view.set_visible(self.pinned_model.get_n_items()>0); self.update_count(); self.selected_changed()
     def update_count(self):
         if not hasattr(self,'count'): return
         self.count.set_text(f'{self.filtered.get_n_items()} shown / {len(self.raw)} processes')
@@ -225,13 +260,14 @@ class ProcessPanel(Gtk.Box):
             else:
                 row=Row(payload=data); self.items[key]=row; self.store.append(row)
         if self.query or self.mine.get_active(): self.filter.changed(Gtk.FilterChange.DIFFERENT)
+        self.pinned_view.set_visible(self.pinned_model.get_n_items()>0)
         self.view.get_sorter().changed(Gtk.SorterChange.DIFFERENT)
         # GTK anchors the first visible *object* across reorders, which can
         # otherwise strand the initial view among idle tasks after warm-up.
         if was_at_top: GLib.idle_add(self.scroll_top)
         self.update_count(); self.selected_changed()
     def selected_changed(self):
-        row=self.selection.get_selected_item()
+        row=self.selected_row()
         vm=row.payload.get('vm') if row else None
         managed=bool(vm and self.vm_panel)
         enabled=self.data_fresh and not self.stopping and row is not None and (managed and self.vm_panel.allow_actions and vm['id'] not in self.vm_panel.stopping or not managed and processes.can_terminate(row.payload['members']))
@@ -285,7 +321,7 @@ class ProcessPanel(Gtk.Box):
         self.alert.set_text('  •  '.join(issues) or 'Sampling tasks…')
     def confirm(self,force,pause=None):
         if self.closed or self.stopping or not self.data_fresh: return
-        row=self.selection.get_selected_item()
+        row=self.selected_row()
         if row is None: return
         if pause is None and row.payload.get('vm') and self.vm_panel:
             self.vm_panel.confirm(row.payload['vm'],force); return

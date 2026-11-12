@@ -39,7 +39,8 @@ class ProcessUiTests(unittest.TestCase):
             cell=next(item for item in panel.bound_cells.values() if item.get_item() is selected)
             panel.show_context(cell,5,5); pump()
             menu=panel.context_menu.get_child()
-            self.assertEqual(menu.get_first_child().get_label(),'Pause')
+            self.assertEqual(menu.get_first_child().get_label(),'Pin to top')
+            self.assertEqual(menu.get_first_child().get_next_sibling().get_label(),'Pause')
             self.assertEqual(menu.get_last_child().get_label(),'Kill')
             panel.context_menu.popdown(); pump()
             panel.raw=processes.metrics({111111:task(111111,1),222222:task(222222,50)},old,1,cpus=4); panel.populate(); pump()
@@ -93,10 +94,15 @@ class ProcessUiTests(unittest.TestCase):
             panel.raw=processes.metrics(raw,{},0,cpus=4); panel.populate(); pump()
             panel.search.set_text('111111'); pump()
             self.assertTrue(panel.select_window_pid(222222)); pump()
-            self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+            self.assertEqual(panel.pinned_model.get_n_items(),1)
+            self.assertEqual(panel.sorted.get_n_items(),1)
+            panel.search.set_text('111111'); panel.refilter(); pump()
+            self.assertEqual(panel.pinned_model.get_n_items(),1)
+            panel.search.set_text(''); panel.refilter(); pump()
+            self.assertEqual(panel.selected_row().payload['pid'],222222)
             self.assertEqual(panel.search.get_text(),'')
             self.assertFalse(panel.select_window_pid(333333))
-            self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+            self.assertEqual(panel.selected_row().payload['pid'],222222)
         finally: panel.closed=True; window.close(); pump()
 
     def test_dashboard_navigation_and_shared_charts(self):
@@ -127,6 +133,30 @@ class ProcessUiTests(unittest.TestCase):
         finally:
             window.close(); pump()
 
+    def test_dashboard_split_survives_navigation_and_restart(self):
+        import tempfile
+        from app import build
+        application=Gtk.Application(application_id='org.vcsoc.syobssplittest'); application.register(None)
+        context=GLib.MainContext.default()
+        def pump():
+            deadline=time.monotonic()+.3
+            while time.monotonic()<deadline:
+                while context.pending(): context.iteration(False)
+                time.sleep(.005)
+        with tempfile.TemporaryDirectory() as directory, patch('dashboard.state_dir',return_value=Path(directory)):
+            window=Window(application,'Split test'); build(window); window.present(); pump()
+            paned=window.pages.get_visible_child()
+            self.assertAlmostEqual(paned.get_position()/paned.get_width(),.6,delta=.05)
+            paned.set_position(round(paned.get_width()*.7)); pump()
+            window.pages.set_visible_child_name('tasks'); pump()
+            window.pages.set_visible_child_name('dashboard'); pump()
+            self.assertAlmostEqual(paned.get_position()/paned.get_width(),.7,delta=.05)
+            window.close(); pump()
+            window=Window(application,'Split test restart'); build(window); window.present(); pump()
+            paned=window.pages.get_visible_child()
+            self.assertAlmostEqual(paned.get_position()/paned.get_width(),.7,delta=.05)
+            window.close(); pump()
+
     def test_target_button_picks_hyprland_window_without_process_action(self):
         from app import build
         import window_picker
@@ -153,19 +183,23 @@ class ProcessUiTests(unittest.TestCase):
                 gesture.emit('pressed',1,2.0,2.0); pump()
                 self.assertIsNone(panel.selection.get_selected_item())  # motion alone cannot select
                 self.assertTrue(target.has_css_class('suggested-action'))
+                self.assertIsNotNone(target.get_cursor())
+                self.assertIsNotNone(window.get_cursor())
                 Watcher.call_args.args[0](client)  # explicit compositor release notification
                 pump()
-                self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+                self.assertEqual(panel.selected_row().payload['pid'],222222)
                 self.assertFalse(target.has_css_class('suggested-action'))
+                self.assertIsNone(target.get_cursor())
+                self.assertIsNone(window.get_cursor())
                 Watcher.return_value.stop.assert_called_once()
                 # GTK may retain the Wayland pointer grab and deliver release
                 # locally; that route must target by compositor cursor too.
-                panel.selection.set_selected(Gtk.INVALID_LIST_POSITION)
+                panel.pinned_selection.set_selected(Gtk.INVALID_LIST_POSITION)
                 with patch.object(window_picker,'window_at_pointer',return_value=client):
                     gesture.emit('pressed',1,2.0,2.0); pump()
                     self.assertIsNone(panel.selection.get_selected_item())
                     gesture.emit('released',1,80.0,80.0); pump()
-                    self.assertEqual(panel.selection.get_selected_item().payload['pid'],222222)
+                    self.assertEqual(panel.selected_row().payload['pid'],222222)
                 stop.assert_not_called()
         finally: window.close(); pump()
 
