@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "screen-atlas",
+  "name": "Screen Atlas",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Monitor and workspace overview with app focus and move controls",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Screen Atlas",
+    "description": "Open Screen Atlas",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

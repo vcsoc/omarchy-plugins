@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "screen-atlas",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "82ffa4ad044e4cab79992450df956d6364bd25a0a31cf6df34e479a621d871b4",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "0019b204e5d2889854efb351890074f2cc44d7d14b9ff763b60be372cfd00402",
+    "app.py": "438a00137b6179155d6ed2e78cc39ef3bba16d612587c914335f78c6241a180e",
+    "install.sh": "527e4dfb64a661c397c0bf4c7a5f1debe3257b9501659149a80ec5c8418cbe57",
+    "manifest.json": "6bc7dcbd315fbf4ff7490f4ff8e51bf138bde1b54e6c476cd44e0ab93d38bb37",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "18bb225991fca16a937aed31873edb31514aa49319974656dfdfb8a338179576"
+  },
+  "id": "screen-atlas",
+  "install": "install.sh",
+  "name": "Screen Atlas",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

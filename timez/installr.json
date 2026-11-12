@@ -1,0 +1,20 @@
+{
+  "config": [],
+  "files": {
+    "BarWidget.qml": "d3d7552d55a2734bc82cb0c2cacd2f1ddecd3748f01dd3a9ecbf5b8f41a166ba",
+    "GEONAMES.md": "ccb7675914d7e89eef4b181e79e7097fbaf70eb0db16073229accac35f30a83c",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Panel.qml": "d6d5c8832d56a5d6aaadf5fb5c0da7c8e6f2d6dcc999d7ce8c186bb355c6bdb4",
+    "README.md": "09e9c3b96f4fc620c5aed9dbf738a66c2da589f1d275ad03b1b589d81e0338a2",
+    "cities.tsv.gz": "8f3829ee63ec558ed7e7c4942436cb9e4d429cea29b45053a007d5b1e88dbce7",
+    "manifest.json": "1e8b27eacc60302f80e4b05fa01211a1aa91faf6b390db9e9661a0f03133990f",
+    "timez.py": "d93e06de3eddba11fa33581a45f57b8731d7f8ad5eb275d3ddd7329948dd4df8"
+  },
+  "id": "timez",
+  "install": null,
+  "name": "Timez",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": null,
+  "version": "1.0.0"
+}

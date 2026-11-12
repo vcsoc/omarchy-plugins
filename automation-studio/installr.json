@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "automation-studio",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "284bd82cf2efff1b84831cfa75e206e4f3a94213c381bcfbbfbfc8e8d92603ec",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "ee17d926bf29f488ed615449f22409247676f1896d90edee879e062c8a03d461",
+    "app.py": "ae1471ebcdcb93b2d9b71b7a271682aa4a4c53c47c184000279974fbfc4c007b",
+    "install.sh": "cb809d34c26c3e4f76e8b01646e69a3fc089d3d9678a974bf07bb1d0b2a4ba6c",
+    "manifest.json": "5936dcdbbda1f6235db394fb47688807972d16b62e2aa545a024c6c3194dc7b7",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "bee591ee20f7071600f125c315d0cde8a9b8af705b2ee54ee6502302667558ef"
+  },
+  "id": "automation-studio",
+  "install": "install.sh",
+  "name": "Automation Studio",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

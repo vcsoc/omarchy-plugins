@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "deskdrop",
+  "name": "DeskDrop",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Drag-and-drop shelf for text, links, and file references",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "DeskDrop",
+    "description": "Open DeskDrop",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

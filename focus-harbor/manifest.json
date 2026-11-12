@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "focus-harbor",
+  "name": "Focus Harbor",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Local focus sessions with a timer, notifications, and history",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Focus Harbor",
+    "description": "Open Focus Harbor",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "logitech-easy-switch",
+  "name": "Logitech Easy-Switch",
+  "version": "1.0.0",
+  "author": "Omarchy Community",
+  "description": "Keep a Logitech Easy-Switch mouse synchronized with its keyboard",
+  "kinds": ["service", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Logitech Easy-Switch",
+    "description": "Device status and synchronized host switching for Logitech keyboards and mice",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

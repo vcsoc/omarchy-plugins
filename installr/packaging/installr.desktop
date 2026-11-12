@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Installr
+Comment=Manage signed VCSoc Omarchy plugins
+Exec=AppRun
+Icon=installr
+Terminal=false
+Categories=System;Settings;
+StartupWMClass=org.omarchy.community.installr

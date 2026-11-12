@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "paneweave",
+  "name": "Paneweave",
+  "version": "1.2.1",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Arrange, float, stack, snap, and restore windows with reusable workspace layouts",
+  "keywords": ["windows", "zones", "layout", "tiling", "hyprland"],
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Paneweave",
+    "description": "Visual workspace layouts and floating-window placement",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

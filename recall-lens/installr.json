@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "recall-lens",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "0b255f54f6fb4625817b87b670937573165d8dc5a7f8567683b3bd306daae683",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "8f62b3491b11d8ea9eb3b0fa4a18a226e9b5d69434567d48c3a8a53d5a5fcfed",
+    "app.py": "500652d9ace562ff1b3a44696a7976b95357ea749829a4832784f4ed0188ec08",
+    "install.sh": "b22557e41b350fdddf25d2ed430ecef87df524c95580febc0d1862d0a134e292",
+    "manifest.json": "e3a3d32b2aec0941a3c30b3cdbc5b6402a6664b1533ec6a9079572d5611ca289",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "894974af9fa96787507cdf77775be1e1b4a44286d4631abae5ae6ead042ea17b"
+  },
+  "id": "recall-lens",
+  "install": "install.sh",
+  "name": "Recall Lens",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

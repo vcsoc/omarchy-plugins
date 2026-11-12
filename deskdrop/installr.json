@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "deskdrop",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "15ceb363d3e3054f4225cb997a984749c03618cf25b58abcbf728bedeeee8faa",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "8eec6801bceefd511542bc1fa8c8ef60396f5164d7338a61feebc24b8221f76e",
+    "app.py": "13b58deb19c1dd17a78b20b43066dc7846e2acb5113bac4e8e824c15beff878b",
+    "install.sh": "ad0476b340ee7da1f6b25efe164ea1bce5f784f8bc41324cd4c8d821af853266",
+    "manifest.json": "74f07261425a711ac26c279851480d0af83248081560084198d6544b7dba3008",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "0e0e8833c6164a5ca1dd08ec05f5e4575e94a642071096e74fced6945894ef29"
+  },
+  "id": "deskdrop",
+  "install": "install.sh",
+  "name": "DeskDrop",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

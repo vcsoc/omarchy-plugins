@@ -1,0 +1,35 @@
+{
+  "config": [
+    {
+      "path": "paneweave",
+      "root": "state"
+    },
+    {
+      "path": "omarchy/workspace-layouts",
+      "root": "state"
+    },
+    {
+      "path": "hypr/bindings.lua",
+      "root": "config"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "7a304ec16aeddf46419a738a1f6650b8583654f373842f6f347bc1cc09627fb4",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Panel.qml": "d728a23937aaccebfc8160a8599a9f8bad30162cdbef4753b31d813176ec54d8",
+    "README.md": "2241c8597d0765b71acdc15c321ce7e82d1cee8a932f7d8f4b20ecaa0f63b980",
+    "VALIDATION.md": "94fe1c359190cf469760408394bea49bf01fc781ed69629643d3cf50ddb498aa",
+    "configure.py": "7cc59b46376b796bd1aee4aa98e327fdecd9e83de29241de42ec4aea8e7260bf",
+    "install.sh": "22f55a23405d33935b69ed02638776fae99a67108ce5d38b0922c21394a0ae31",
+    "manifest.json": "82abcacb23c1a778f6ff6d6dae306e2fc11e1d82f76459d993c2ffa9629b5ca2",
+    "paneweave.py": "90c80e3dc1b8b1a82c4f8214729aa00f20c16971c576e0f26fb1b62dfe544234",
+    "uninstall.sh": "545a8b9190c44254efd4dfa3ff86c26997dfe51c3262632ca60f7e2366a408b4"
+  },
+  "id": "paneweave",
+  "install": "install.sh",
+  "name": "Paneweave",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "1.2.1"
+}

@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "sound-routes",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "5095c6f4ed90f33b6cc85e54e8235ec8cda7a06c1f006fa3f6a36beeabd1f7dc",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "fed576baadf477e5f0bf4e9b6640d9d80bc9bcc8c38192d4bc9817dadb8362bb",
+    "app.py": "1f8257dc9bdfba03fc02bd97a75d83e26d26e744963216e57ee59647e4267d2c",
+    "install.sh": "e41c7b3dca70fe3ed82103637393e733e0e45d05834b9da1b2574160e70ac34a",
+    "manifest.json": "a9c55976a1851ef818960fd654f60577911e9f7e5321abcf9ea674c29538b62d",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "974575417e98002e37b15f9718bc3bdc91b09658ddd2baeb23b18fe88bf34428"
+  },
+  "id": "sound-routes",
+  "install": "install.sh",
+  "name": "Sound Routes",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

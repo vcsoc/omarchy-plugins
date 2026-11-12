@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "godseye",
+  "name": "Godseye",
+  "version": "1.0.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "A live planetary intelligence console integrated into the Omarchy shell",
+  "keywords": ["globe", "maps", "aircraft", "satellites", "osint"],
+  "kinds": ["overlay", "bar-widget"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Godseye.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Godseye",
+    "description": "Open the live planetary intelligence console",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}

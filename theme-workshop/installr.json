@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "theme-workshop",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "cd1b0777fec58a01dda7efac868da7d990228267b4288ff1af228b9be57557d0",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "a8f00a0d24691d47eb5066a81d9ce6b827833176932ede2c3c9a97e0782b9a4a",
+    "app.py": "88dc4657d53439985353d5940b5f04b6d701cb9ed38b7939be71a3cf91d4353d",
+    "install.sh": "526c3554051c0c04a6028651f64ff5d826e74889659f222d94a56a6ef2b650b6",
+    "manifest.json": "de0c071234d2c9048cdee2dcf5e162415276677e930fc7ed1115dde35d5797c8",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "f5541699a01bacbcc5b3f3664a2c36995baac94580094ff7fe85d250a3a41a02"
+  },
+  "id": "theme-workshop",
+  "install": "install.sh",
+  "name": "Theme Workshop",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.2.0"
+}

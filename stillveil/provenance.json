@@ -1,0 +1,9 @@
+{
+  "nativeService": "/usr/share/omarchy/shell/plugins/lock/Service.qml",
+  "nativeServiceSha256": "3f0a265a09f7957e8f5d74666595d3136ec64899c414426190460f9e2098e701",
+  "nativeServiceModified": false,
+  "reference": "https://github.com/iamcheyan/omarchy-lock-screen.git",
+  "referenceCommit": "7f8a7dbf1eb335cd5907163f5d47266813a1090e",
+  "referenceUse": "Visual and integration reference; no reference QML copied",
+  "activationTested": false
+}

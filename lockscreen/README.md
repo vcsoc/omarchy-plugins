@@ -9,7 +9,11 @@ session-lock and PAM authentication flow while replacing its visual interface.
 
 - Native `WlSessionLock` lifecycle.
 - Native Omarchy password and fingerprint PAM authentication.
-- Current wallpaper with a dark blur, time, date, username, and avatar.
+- Current wallpaper with a dark blur, time, date, and a centered avatar,
+  username, and immediately available password field.
+- Full-screen "Going to sleep..." and "Shutting down..." status on logind
+  power-preparation events, including lid-close sleep. Resume restores the
+  password field without unlocking the session.
 - Avatar fallback order: AccountsService, `~/.face`, `~/.face.icon`, then a
   built-in icon.
 - The standard `Super+Ctrl+L` shortcut through the `omarchy.lock` clone
@@ -54,6 +58,16 @@ The default is five seconds. Values are constrained to 0–86400 seconds. For
 output safety, expiry records an event but does not switch off the active
 monitor.
 
+## Power transitions
+
+The plugin listens to `org.freedesktop.login1` using `dbus-monitor` (required
+on `PATH`). Sleep uses the existing secure session lock and Omarchy's existing
+sleep inhibitor; this plugin does not add a power delay or initiate power actions.
+Shutdown uses a non-interactive overlay when the session is not already locked.
+Status is best-effort while the compositor is alive: it cannot remain visible
+once the display turns off or the graphical session exits. Shutdown preparation
+also covers reboot, for which logind emits the same signal.
+
 ## Security design
 
 - Locking is refused unless Omarchy's password PAM profile is available.
@@ -75,6 +89,7 @@ relying on it. See [runtime troubleshooting](docs/runtime-troubleshooting.md).
 
 ```sh
 omarchy plugin validate ./lockscreen
+node --test lockscreen/tests/*.test.cjs
 ```
 
 ## Origin and license

@@ -1,0 +1,26 @@
+{
+  "config": [
+    {
+      "path": "focus-harbor",
+      "root": "data"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "f41a548488111aeebdd9091b4277dd59465a3f211c3c0fd67e0edea78eeb7b1b",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "Launcher.qml": "bfa8282bbf41130eaf07a626bc60a903ce09d4bb18e26685bfea63612cf8d5bd",
+    "README.md": "595f91fd0123f2060c32ad237d09deff1ffa8ebbe157d280f75e66aa6a00e7e6",
+    "app.py": "785b91696bcd400152ceff041eeea4a894c573862656e74a274f6a65303b6e15",
+    "install.sh": "7bee72e21fadec3033303f05cdc80141f57dde78f95dde0c465c9c31d01fde27",
+    "manifest.json": "8470d769b3893e3de1ef56c575b863b996abb8e37d899099179be7058ca534c1",
+    "ui.py": "ee4575d08677327714ca49a71e1d0c1efa70c1d509becec7de58b78a903047ff",
+    "uninstall.sh": "0c94826331df49b6b85c6abf4f63e2df1d0870bd10137c65fc40c25f35c19787"
+  },
+  "id": "focus-harbor",
+  "install": "install.sh",
+  "name": "Focus Harbor",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "0.1.0"
+}

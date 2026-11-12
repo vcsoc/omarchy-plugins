@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "automation-studio",
+  "name": "Automation Studio",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Opt-in display and power automations with allowlisted actions",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Automation Studio",
+    "description": "Open Automation Studio",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

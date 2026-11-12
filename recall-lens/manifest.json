@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "recall-lens",
+  "name": "Recall Lens",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Manual screenshot capture and private local OCR search",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Recall Lens",
+    "description": "Open Recall Lens",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

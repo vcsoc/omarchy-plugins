@@ -1,0 +1,29 @@
+{
+  "config": [
+    {
+      "path": "solaar/easy-switch.json",
+      "root": "config"
+    },
+    {
+      "path": "solaar/rules.yaml",
+      "root": "config"
+    }
+  ],
+  "files": {
+    "BarWidget.qml": "b76afa81319c473b881b8637a066ef66e35bab3abea86fda87873dc3ef683d00",
+    "LICENSE": "0089fff01d01ea6b1309b2481f2a6019c3ac0e98aa3ed3ea04b425e340612d6e",
+    "README.md": "7e00f54775bfef835c40069b0d9225dc1da4e40feb25db7a6025a85d11f29885",
+    "Service.qml": "06855609fe8d05e5453eabeba3914c78f6212258ba791e4e30a28d7158d4374d",
+    "easy_switch.py": "69d7ef2ac30f74f6681916d13668f4d7c1673f91892f7b3977501ee7f21486bc",
+    "install.sh": "c4c25eae86fdcb55d14df092b3c75e9e5b6b2f8a3f25da7c00286c9e4c7b4e70",
+    "manifest.json": "d28811ef6d21e9241296cbef3cf72309501d1dabe1b8634394a1765f5c26036e",
+    "uninstall.sh": "ff4ab7ffc7ba7b908f29358ae74b94d0563fb79eeff9a80c69213f4d6d3c90a4"
+  },
+  "id": "logitech-easy-switch",
+  "install": "install.sh",
+  "name": "Logitech Easy-Switch",
+  "publisher": "vcsoc",
+  "schemaVersion": 1,
+  "uninstall": "uninstall.sh",
+  "version": "1.0.0"
+}

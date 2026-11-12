@@ -1,0 +1,52 @@
+{
+  "name": "godseye-omarchy-app",
+  "private": true,
+  "version": "0.1.1",
+  "description": "God's Eye View packaged for the Omarchy shell",
+  "type": "module",
+  "license": "MIT",
+  "author": "Bilawal Sidhu",
+  "homepage": "https://github.com/bilawalsidhu/gods-eye-view#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bilawalsidhu/gods-eye-view.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bilawalsidhu/gods-eye-view/issues"
+  },
+  "engines": {
+    "node": ">=24.14.0 <25 || >=26 <27"
+  },
+  "keywords": [
+    "cesium",
+    "3d-globe",
+    "geospatial",
+    "osint",
+    "spatial-intelligence",
+    "photorealistic-3d-tiles",
+    "adsb",
+    "ais",
+    "satellites",
+    "voice-control",
+    "openai-realtime",
+    "visualization"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "cesium": "^1.124.0",
+    "egm96-universal": "^1.1.1",
+    "mgrs": "^2.1.0",
+    "pbf": "^5.1.2",
+    "satellite.js": "^6.0.2"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "vite-plugin-cesium": "^1.2.23",
+    "ws": "^8.21.0"
+  }
+}

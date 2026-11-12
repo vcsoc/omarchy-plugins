@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "theme-workshop",
+  "name": "Theme Workshop",
+  "version": "0.2.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Visual theme gallery, full-size screenshots, wallpaper mock-ups, and rollback",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Theme Workshop",
+    "description": "Open Theme Workshop",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

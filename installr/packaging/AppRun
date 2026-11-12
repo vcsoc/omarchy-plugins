@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+APPDIR=${APPDIR:-$(cd -- "$(dirname -- "$0")" && pwd)}
+# Save the host environment before adding the private portable runtime.
+for name in LD_LIBRARY_PATH PYTHONHOME PYTHONPATH GI_TYPELIB_PATH GSETTINGS_SCHEMA_DIR GDK_PIXBUF_MODULE_FILE GIO_EXTRA_MODULES FONTCONFIG_PATH XDG_DATA_DIRS GSK_RENDERER; do
+  printf -v "INSTALLR_HOST_$name" '%s' "${!name-__UNSET__}"
+  export "INSTALLR_HOST_$name"
+done
+export INSTALLR_RUNTIME_DIR="$APPDIR"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib"
+export PYTHONHOME="$APPDIR/usr"
+export PYTHONPATH="$APPDIR/usr/lib/python3/dist-packages"
+export PYTHONDONTWRITEBYTECODE=1
+export GI_TYPELIB_PATH="$APPDIR/usr/lib/girepository-1.0"
+export GSETTINGS_SCHEMA_DIR="$APPDIR/usr/share/glib-2.0/schemas"
+export GIO_EXTRA_MODULES="$APPDIR/usr/lib/gio/modules"
+cache=$(mktemp -t installr-pixbuf.XXXXXX)
+trap 'rm -f "$cache"' EXIT
+export GDK_PIXBUF_MODULE_FILE="$cache"
+"$APPDIR/usr/bin/gdk-pixbuf-query-loaders" "$APPDIR"/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders/*.so > "$cache"
+export FONTCONFIG_PATH="$APPDIR/etc/fonts"
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+# Cairo avoids coupling this simple GTK interface to a particular GPU driver.
+export GSK_RENDERER=cairo
+"$APPDIR/usr/bin/python3" "$APPDIR/usr/share/installr/app.py" "$@"

@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs.Commons
+import "PowerEvents.js" as PowerEvents
 
 Item {
   id: root
@@ -25,6 +26,9 @@ Item {
   property bool fingerprintPamConfigured: false
   property bool fingerprintConfigured: false
   property bool previewVisible: false
+  property string powerState: ""
+  readonly property string powerMessage: powerState === "sleep" ? "Going to sleep..."
+    : powerState === "shutdown" ? "Shutting down..." : ""
   property string enteredPassword: ""
   property string pendingPassword: ""
   property string failureMessage: ""
@@ -171,7 +175,28 @@ Item {
     return true
   }
 
+  function handlePowerEvent(event) {
+    if (event.active) {
+      powerState = event.kind
+      previewVisible = false
+      resetAuthenticationState()
+      idleBlankTimer.stop()
+      // Omarchy's existing sleep inhibitor waits for this secure lock. Do not
+      // acquire a shutdown lock or delay either system power operation here.
+      if (event.kind === "sleep" && !locked) beginLock()
+      logEvent("power-" + event.kind)
+    } else if (powerState === event.kind) {
+      powerState = ""
+      if (lockRequested) {
+        armBlankTimer()
+        startFingerprint()
+      }
+      logEvent("power-" + event.kind + "-ended")
+    }
+  }
+
   function finishUnlock() {
+    if (powerState.length > 0) return
     if (!root.locked && !lockRequested) return
 
     lockRequested = false
@@ -203,7 +228,7 @@ Item {
 
   function submitPassword(value) {
     var password = String(value || "")
-    if (!lockRequested || authenticatingPassword || password.length === 0) return
+    if (!lockRequested || powerState.length > 0 || authenticatingPassword || password.length === 0) return
 
     runWake()
     pendingPassword = password
@@ -237,7 +262,7 @@ Item {
   }
 
   function startFingerprint() {
-    if (!lockRequested || !sessionLock.secure || !fingerprintConfigured) return
+    if (!lockRequested || powerState.length > 0 || !sessionLock.secure || !fingerprintConfigured) return
     if (fingerprintPam.active || fingerprintAuthenticating) return
 
     fingerprintAuthenticating = true
@@ -304,7 +329,8 @@ Item {
         authenticatingPassword: root.authenticatingPassword
         failureMessage: root.failureMessage
         failedAttempts: root.failedAttempts
-        inputEnabled: root.lockRequested
+        inputEnabled: root.lockRequested && root.powerState.length === 0
+        powerMessage: root.powerMessage
         loadBackground: root.locked
         passwordText: root.enteredPassword
         onPasswordTextEdited: function(password) { root.enteredPassword = password }
@@ -344,6 +370,59 @@ Item {
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       onClicked: root.previewVisible = false
     }
+  }
+
+  // A visual-only surface for shutdown (or the brief wait for a sleep lock).
+  // Never take keyboard or pointer input from the desktop with this overlay.
+  Variants {
+    model: Quickshell.screens
+    delegate: PanelWindow {
+      required property var modelData
+      screen: modelData
+      visible: root.powerState.length > 0 && !sessionLock.secure
+      anchors { top: true; bottom: true; left: true; right: true }
+      color: "transparent"
+      WlrLayershell.namespace: "omarchy-lock-power"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      exclusionMode: ExclusionMode.Ignore
+      mask: Region {}
+
+      LockView {
+        anchors.fill: parent
+        backgroundPath: root.backgroundPath
+        backgroundVersion: root.backgroundVersion
+        loadBackground: root.powerState.length > 0
+        inputEnabled: false
+        powerMessage: root.powerMessage
+      }
+    }
+  }
+
+  Process {
+    id: powerMonitor
+    command: ["dbus-monitor", "--system",
+      "type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',member='PrepareForSleep'",
+      "type='signal',sender='org.freedesktop.login1',path='/org/freedesktop/login1',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'"]
+    running: true
+    property string pendingSignal: ""
+    stdout: SplitParser {
+      onRead: data => {
+        var result = PowerEvents.consume(data, powerMonitor.pendingSignal)
+        powerMonitor.pendingSignal = result.pending
+        if (result.event !== null) root.handlePowerEvent(result.event)
+      }
+    }
+    onExited: {
+      pendingSignal = ""
+      powerMonitorRetry.restart()
+    }
+  }
+
+  Timer {
+    id: powerMonitorRetry
+    interval: 5000
+    onTriggered: powerMonitor.running = true
   }
 
   PamContext {
@@ -586,6 +665,7 @@ Item {
         fingerprint: root.fingerprintConfigured,
         authenticating: root.authenticating,
         blankDelayMs: root.blankDelayMs,
+        powerState: root.powerState,
         lastEvent: root.lastEvent,
         lastEventAt: root.lastEventAt
       })

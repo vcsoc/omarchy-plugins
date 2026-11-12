@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "sound-routes",
+  "name": "Sound Routes",
+  "version": "0.1.0",
+  "author": "Omarchy Community",
+  "license": "MIT",
+  "description": "Per-application playback volume, muting, and output routing",
+  "keepLoaded": true,
+  "kinds": [
+    "overlay",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "overlay": "Launcher.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Sound Routes",
+    "description": "Open Sound Routes",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

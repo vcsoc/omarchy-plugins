@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "vcsoc.stillveil",
+  "name": "Stillveil",
+  "version": "0.1.0",
+  "author": "VCSoc",
+  "license": "MIT",
+  "description": "Minimal wallpaper, clock and avatar lock interface using Omarchy's native session-lock and PAM service.",
+  "keepLoaded": true,
+  "omarchy": {"clonedFrom": "omarchy.lock"},
+  "kinds": ["service"],
+  "entryPoints": {"service": "Service.qml"}
+}

@@ -16,7 +16,8 @@ FocusScope {
   property bool inputEnabled: false
   property bool loadBackground: false
   property string passwordText: ""
-  property bool passwordVisible: false
+  property bool passwordVisible: true
+  property string powerMessage: ""
 
   readonly property var avatarCandidates: [
     "file:///var/lib/AccountsService/icons/" + (Quickshell.env("USER") || ""),
@@ -137,8 +138,7 @@ FocusScope {
   }
 
   Column {
-    anchors.bottom: parent.bottom
-    anchors.bottomMargin: Math.max(48, parent.height * 0.07)
+    anchors.verticalCenter: parent.verticalCenter
     anchors.horizontalCenter: parent.horizontalCenter
     width: Math.min(320, parent.width - 64)
     spacing: 10
@@ -217,7 +217,7 @@ FocusScope {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      visible: !root.passwordVisible
+      visible: !root.passwordVisible && root.powerMessage.length === 0
       text: "Click or press Space"
       color: "#80ffffff"
       font.pixelSize: 13
@@ -228,7 +228,7 @@ FocusScope {
       anchors.horizontalCenter: parent.horizontalCenter
       width: Math.min(236, parent.width)
       height: 34
-      visible: root.inputEnabled && root.passwordVisible
+      visible: root.passwordVisible && root.powerMessage.length === 0
       radius: height / 2
       color: "#70000000"
       border.width: 1
@@ -287,7 +287,15 @@ FocusScope {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      visible: root.failureMessage.length > 0
+      visible: root.powerMessage.length > 0
+      text: root.powerMessage
+      color: "#e0ffffff"
+      font.pixelSize: 16
+    }
+
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      visible: root.powerMessage.length === 0 && root.failureMessage.length > 0
       text: root.failureMessage
       color: "#e8aaa0"
       font.pixelSize: 12
