@@ -29,6 +29,7 @@ class ResourceCard(Gtk.Button):
 class Row(GObject.Object):
     payload=GObject.Property(type=object)
     branch=GObject.Property(type=str,default='')
+    disclosure=GObject.Property(type=str,default='')
 
 
 TREE, GROUPED, FLAT=range(3)
@@ -39,12 +40,14 @@ class ProcessPanel(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL,spacing=10,vexpand=True)
         self.window=window; self.items={}; self.raw=[]; self.query=''; self.closed=False; self.stopping=False
         self.highlighted=frozenset(); self.bound_cells={}; self.context_menu=None; self.pinned=set()
+        self.collapsed=set(); self.search_collapsed=set()
         self.vm_panel=None; self.open_gpu=lambda:None; self.open_tasks=lambda:None; self.data_fresh=True
         css=Gtk.CssProvider(); css.load_from_data(b'''
           .syobs-metric { padding: 7px 8px; border-radius: 3px; }
           .syobs-tasks { background: #191d23; color: #e5e9ef; }
           .syobs-tasks row:selected { background: #35495f; }
           .syobs-task-cell { padding: 4px 6px; font-size: 12px; }
+          .syobs-branch-toggle { min-width: 22px; min-height: 22px; padding: 0; }
           .syobs-chart-match { background: #685321; color: #ffffff; box-shadow: inset 0 -2px #ffd166; }
           .syobs-critical { color: #ffaaa4; font-weight: bold; }
         '''); Gtk.StyleContext.add_provider_for_display(window.get_display(),css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -170,6 +173,10 @@ class ProcessPanel(Gtk.Box):
         if key=='label':
             box=Gtk.Box(spacing=6)
             guide=Gtk.Label(xalign=0,ellipsize=3,max_width_chars=24,visible=False); guide.add_css_class('monospace'); guide.add_css_class('syobs-muted'); box.append(guide)
+            slot=Gtk.Box(width_request=22,visible=False); box.append(slot)
+            toggle=Gtk.Button(icon_name='pan-down-symbolic',has_frame=False,visible=False)
+            toggle.add_css_class('syobs-branch-toggle'); slot.append(toggle)
+            if not pinned: toggle.connect('clicked',lambda _:self.toggle_branch(item.get_item()))
             icon=Gtk.Image.new_from_icon_name('application-x-executable-symbolic'); icon.set_pixel_size(16); box.append(icon)
             label.remove_css_class('syobs-task-cell'); box.append(label); box.add_css_class('syobs-task-cell'); item.set_child(box)
         else: item.set_child(label)
@@ -230,7 +237,7 @@ class ProcessPanel(Gtk.Box):
             data=row.payload; label.set_text(self.cell_text(data,key))
             if key=='label':
                 icon='computer-symbolic' if data.get('vm') or data['label'].startswith('Virtual machine') else 'web-browser-symbolic' if any(name in data['label'].lower() for name in ('chromium','chrome','firefox')) else 'system-run-symbolic' if data['uid']==0 else 'application-x-executable-symbolic'
-                child.get_first_child().get_next_sibling().set_from_icon_name(icon)
+                label.get_prev_sibling().set_from_icon_name(icon)
                 if data['count']>1: label.set_text(data['label']+f" ({data['count']})")
             label.set_tooltip_text(data['command'] if key=='label' else self.cell_text(data,key))
             if key=='cpu' and (data['cpu'] or 0)>=20: label.add_css_class('syobs-critical')
@@ -239,11 +246,20 @@ class ProcessPanel(Gtk.Box):
         self.bound_cells[id(item)]=item
         handlers=[row.connect('notify::payload',changed)]
         if key=='label':
-            guide=child.get_first_child()
-            def update_guide(*_):
-                branch=row.branch if not pinned and self.mode.get_selected()==TREE else ''
-                guide.set_text(branch); guide.set_visible(bool(branch))
-            handlers.append(row.connect('notify::branch',update_guide)); update_guide()
+            guide=child.get_first_child(); slot=guide.get_next_sibling(); toggle=slot.get_first_child()
+            def update_tree_cell(*_):
+                tree=not pinned and self.mode.get_selected()==TREE
+                branch=row.branch if tree else ''
+                guide.set_text(branch); guide.set_visible(bool(branch)); slot.set_visible(tree)
+                toggle.set_visible(tree and bool(row.disclosure))
+                if tree and row.disclosure:
+                    expanded=row.disclosure=='pan-down-symbolic'
+                    action='Collapse branch' if expanded else 'Expand branch'
+                    toggle.set_icon_name(row.disclosure); toggle.set_tooltip_text(action)
+                    toggle.update_property([Gtk.AccessibleProperty.LABEL],[action])
+                    toggle.update_state([Gtk.AccessibleState.EXPANDED],[expanded])
+            handlers.extend(row.connect('notify::'+prop,update_tree_cell) for prop in ('branch','disclosure'))
+            update_tree_cell()
         item._row_handler=(row,handlers); changed()
     def unbind_cell(self,factory,item):
         self.bound_cells.pop(id(item),None)
@@ -259,7 +275,10 @@ class ProcessPanel(Gtk.Box):
         if data.get('vm'): haystack+=' '+data['vm']['name']
         return self.query in haystack.casefold()
     def refilter(self):
-        self.query=self.search.get_text().strip().casefold(); self.filter.changed(Gtk.FilterChange.DIFFERENT); self.refresh_tree(); self.update_count(); self.selected_changed()
+        query=self.search.get_text().strip().casefold()
+        if query!=self.query:
+            self.search_collapsed.clear(); self.query=query
+        self.filter.changed(Gtk.FilterChange.DIFFERENT); self.refresh_tree(); self.update_count(); self.selected_changed()
     def update_count(self):
         if not hasattr(self,'count'): return
         shown=self.tree_store if self.mode.get_selected()==TREE else self.filtered
@@ -270,16 +289,26 @@ class ProcessPanel(Gtk.Box):
         self.tree_store.remove_all()
         self.populate()
         self.selection.set_model(model)
+    def toggle_branch(self,row):
+        if self.mode.get_selected()!=TREE or row is None or not row.disclosure: return
+        collapsed=self.search_collapsed if self.query else self.collapsed
+        key=row.payload['key']
+        if key in collapsed: collapsed.remove(key)
+        else: collapsed.add(key)
+        self.refresh_tree()
     def refresh_tree(self):
         if self.mode.get_selected()!=TREE: return
         sorter=self.view.get_sorter()
         key=cmp_to_key(lambda a,b:int(sorter.compare(self.items[a['key']],self.items[b['key']])))
         uid=os.getuid(); mine=self.mine.get_active()
         candidates=(row.payload for row in self.items.values() if not mine or row.payload['uid']==uid)
+        collapsed=self.search_collapsed if self.query else self.collapsed
         new=[]
-        for data,branch in processes.process_tree(candidates,lambda siblings:sorted(siblings,key=key),self.matches):
+        for data,branch,has_children in processes.process_tree(candidates,lambda siblings:sorted(siblings,key=key),self.matches,collapsed):
             row=self.items[data['key']]
+            disclosure=('pan-end-symbolic' if data['key'] in collapsed else 'pan-down-symbolic') if has_children else ''
             if row.branch!=branch: row.branch=branch
+            if row.disclosure!=disclosure: row.disclosure=disclosure
             new.append(row)
         # Replace only the changed span, in one notification so GTK can keep
         # the selected object even if it moves to a different parent or index.
@@ -292,6 +321,9 @@ class ProcessPanel(Gtk.Box):
         self.update_count()
     def populate(self):
         was_at_top=self.scroller.get_vadjustment().get_value()<=1
+        if self.collapsed or self.search_collapsed:
+            live={data['key'] for data in self.raw}
+            self.collapsed.intersection_update(live); self.search_collapsed.intersection_update(live)
         rows=processes.group_applications(self.raw) if self.mode.get_selected()==GROUPED else self.raw
         incoming={data['key']:data for data in rows}
         # Preserve object identities: sorting must not silently change which

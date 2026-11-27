@@ -82,8 +82,8 @@ def metrics(current,previous,elapsed,cpus=None):
     return rows
 
 
-def process_tree(rows, order, matches):
-    """Yield (process, branch guide) in depth-first order, sorting only siblings."""
+def process_tree(rows, order, matches, collapsed=frozenset()):
+    """Yield (process, branch guide, has children) for expanded paths."""
     by_pid={row['pid']:row for row in rows}
     parents={}
     for pid,row in by_pid.items():
@@ -111,8 +111,11 @@ def process_tree(rows, order, matches):
     stack=[(row,'',None) for row in reversed(order(children.get(None,[])))]
     while stack:
         row,prefix,last=stack.pop()
-        yield row,prefix+('\u2514\u2500' if last else '\u251c\u2500') if last is not None else ''
-        nested=order(children.get(row['pid'],[]))
+        nested=children.get(row['pid'],[])
+        branch=prefix+('\u2514\u2500' if last else '\u251c\u2500') if last is not None else ''
+        yield row,branch,bool(nested)
+        if not nested or (row['pid'],row['start']) in collapsed: continue
+        nested=order(nested)
         continuation=prefix+('  ' if last else '\u2502 ') if last is not None else ''
         stack.extend((nested[i],continuation,i==len(nested)-1) for i in range(len(nested)-1,-1,-1))
 

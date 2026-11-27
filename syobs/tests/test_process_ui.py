@@ -155,6 +155,55 @@ class ProcessUiTests(unittest.TestCase):
             self.assertEqual(pids(),[20,13,10,12,11])
         finally: panel.closed=True; window.close(); pump()
 
+    def test_branch_buttons_keep_nested_state_and_reveal_search_results(self):
+        application=Gtk.Application(application_id='org.vcsoc.syobsbranchtest'); application.register(None)
+        window=Window(application,'SyObs branch test'); panel=ProcessPanel(window); window.set_child(panel); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            while context.pending(): context.iteration(False)
+        raw={pid:dict(pid=pid,ppid=ppid,start=20,uid=os.getuid(),user='test',name=f'Task {pid}',label=f'Task {pid}',exe=f'/test/{pid}',command=f'/test/{pid}',ticks=0,memory=1024,io=(0,0),threads=1,state='S')
+             for pid,ppid in ((10,1),(11,10),(12,11),(20,1))}
+        def populate():
+            panel.raw=processes.metrics(raw,{},0); panel.populate(); pump()
+        def pids():
+            return [row.payload['pid'] for row in panel.tree_store]
+        def button(pid):
+            item=next(item for item in panel.bound_cells.values() if isinstance(item.get_child(),Gtk.Box)
+                      and item.get_item().payload['pid']==pid)
+            return item.get_child().get_first_child().get_next_sibling().get_first_child()
+        def click(pid,action):
+            toggle=button(pid)
+            self.assertTrue(toggle.get_visible())
+            self.assertEqual(toggle.get_tooltip_text(),action+' branch')
+            toggle.emit('clicked'); pump()
+        try:
+            populate()
+            self.assertEqual(pids(),[10,11,12,20])
+            self.assertFalse(button(12).get_visible())
+            panel.selection.set_selected(2)
+            click(11,'Collapse'); self.assertEqual(pids(),[10,11,20])
+            self.assertIsNone(panel.selected_row())
+            self.assertFalse(panel.end.get_sensitive())
+            click(10,'Collapse'); self.assertEqual(pids(),[10,20])
+            populate(); self.assertEqual(pids(),[10,20])
+            panel.sort('pid'); pump(); self.assertEqual(pids(),[20,10])
+            panel.mode.set_selected(FLAT); pump()
+            self.assertFalse(button(10).get_visible())
+            panel.mode.set_selected(TREE); pump()
+            self.assertEqual(pids(),[20,10])
+            click(10,'Expand'); self.assertEqual(pids(),[20,10,11])
+            panel.search.set_text('Task 12'); panel.refilter(); pump()
+            self.assertEqual(pids(),[10,11,12])
+            click(10,'Collapse'); self.assertEqual(pids(),[10])
+            panel.search.set_text(''); panel.refilter(); pump()
+            self.assertEqual(pids(),[20,10,11])
+            click(11,'Expand'); self.assertEqual(pids(),[20,10,11,12])
+            click(11,'Collapse')
+            raw[11]['start']=21; raw[12]['start']=22; populate()
+            self.assertEqual(pids(),[20,10,11,12])
+            self.assertEqual(button(11).get_tooltip_text(),'Collapse branch')
+        finally: panel.closed=True; window.close(); pump()
+
     def test_dashboard_navigation_and_shared_charts(self):
         from app import build
         application=Gtk.Application(application_id='org.vcsoc.syobsdashboardtest'); application.register(None)

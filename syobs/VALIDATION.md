@@ -1,4 +1,10 @@
-# Local validation - 0.7.0
+# Local validation - 0.8.0
+
+- All 65 tests passed with GTK display tests enabled. Branch tests cover
+  collapsing descendants, restoring nested state, live model updates, sorting,
+  mode changes, search, PID reuse, and clearing a hidden task selection.
+
+## Earlier validation - 0.7.0
 
 - All 63 tests passed with GTK display tests enabled, including sibling sorting,
   ancestor-preserving search, owner filtering, pinning, reparenting, and PID reuse.

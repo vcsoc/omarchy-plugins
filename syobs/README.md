@@ -2,7 +2,7 @@
 
 A Task Manager-style dashboard for quickly finding CPU and memory hogs, inspecting running applications, and explicitly stopping your own tasks. Includes six live performance graphs.
 
-Independent Omarchy plugin, release **0.7.0**. Uses a standalone GTK4 application launched from an Omarchy bar widget; it does not depend on other plugins in this repository.
+Independent Omarchy plugin, release **0.8.0**. Uses a standalone GTK4 application launched from an Omarchy bar widget; it does not depend on other plugins in this repository.
 
 ## Install
 
@@ -32,7 +32,7 @@ python3 app.py
 - Right-click any task cell for **Pause** (SIGSTOP), **Resume** (SIGCONT, for stopped tasks), and **Kill** (SIGKILL). Actions require confirmation, fresh data and ownership checks; protected/other-user tasks remain read-only. Paused tasks retain locks/resources, so avoid pausing desktop/session components.
 
 - A compact resource strip replaces the large cards. Navigation is on the left: **Dashboard**, **Tasks**, **System**, **Graphics**, **Virtual machines**. Narrow tiled windows prioritize CPU, memory and GPU in the strip; full readings remain on their respective pages. GPU shows the busiest readable device; click it to open per-device graphs. Click **CPU** or **Memory** to put the biggest consumers at the top. The banner calls out the largest CPU/memory consumers, high temperature and swap usage.
-- **Process tree** is the default on Dashboard and Tasks. Each readable process has its own row; branch guides connect children to their sampled parent, even across different executables. Sorting reorders siblings without breaking branches. Search keeps the ancestors of matching rows visible; **Only my tasks** still hides other users' processes. Pinning adds a shortcut at the top without moving the process out of its branch.
+- **Process tree** is the default on Dashboard and Tasks. Each readable process has its own row; branch guides connect children to their sampled parent, even across different executables. Sorting reorders siblings without breaking branches. Click the arrow beside a parent to expand or collapse all of its descendants. Branches start expanded and keep their state through refreshes and sorting. Search opens matching paths temporarily; clearing the search restores your previous view. **Only my tasks** still hides other users' processes. Pinning adds a shortcut at the top without moving the process out of its branch.
 - Switch to **Applications (grouped)** to combine related same-executable processes, or to **Individual processes** to rank all PIDs in one flat list. In the tree, task actions target only the selected process, not its descendants.
 - Click any column heading to sort: application name, CPU, resident memory, disk read/write rate or PID. Dense single-line rows show icons, counts beside application names, and a sortable User column. The top of the CPU list stays at the top after sampling warms up; GTK scroll anchoring no longer strands it among idle processes. Search names, PIDs, users and command lines. **Only my tasks** hides other users' processes; the default shows every readable process.
 - Select a task to see its command, executable, member PIDs, threads and core-equivalent CPU use. Selection follows task identity as the list reorders, not the row position.
@@ -90,6 +90,7 @@ This is locally tested operator software, **not certified safety-critical or hig
 
 ## Changelog
 
+- **0.8.0:** Add per-branch expand/collapse controls, preserving the normal tree state when searching.
 - **0.7.0:** Open the Dashboard and Tasks table as a fully expanded parent/child process tree. Keep grouped and flat modes available.
 
 ## Storage and privacy
