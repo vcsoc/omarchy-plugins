@@ -194,7 +194,7 @@ def build_dashboard(w,sample,Chart,cpu_percent,transfer_rates,human_bytes):
     toggle.set_tooltip_text('Expand navigation'); toggle.connect('clicked',lambda _:toggle_navigation()); rail.prepend(toggle)
     rail.append(Gtk.Box(vexpand=True))
     help_button=w.button('?',lambda:help_dialog(),rail); help_button.add_css_class('flat'); help_button.set_tooltip_text('Help / keyboard shortcuts · F1')
-    version=Gtk.Label(label='0.8',xalign=0); version.add_css_class('syobs-muted'); rail.append(version)
+    version=Gtk.Label(label='0.9',xalign=0); version.add_css_class('syobs-muted'); rail.append(version)
     def page_changed(*_):
         active=pages.get_visible_child_name()
         split['ready']=False

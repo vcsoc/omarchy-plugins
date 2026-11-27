@@ -1,4 +1,9 @@
-# Local validation - 0.8.0
+# Local validation - 0.9.0
+
+- GTK tests exercise the bulk toggle, row activation, and context-menu actions,
+  including keeping the menu and its target intact across live sorting.
+
+## Earlier validation - 0.8.0
 
 - All 65 tests passed with GTK display tests enabled. Branch tests cover
   collapsing descendants, restoring nested state, live model updates, sorting,

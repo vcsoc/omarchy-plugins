@@ -1,6 +1,6 @@
 """Task Manager-style application list with quick resource triage."""
 from ui import Gtk,Gio,GLib
-from gi.repository import GObject
+from gi.repository import Gdk,GObject,Graphene
 import os
 from functools import cmp_to_key
 import processes
@@ -65,7 +65,11 @@ class ProcessPanel(Gtk.Box):
         controls=Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,min_children_per_line=1,max_children_per_line=3,column_spacing=8,row_spacing=4); self.append(controls)
         self.search=Gtk.SearchEntry(placeholder_text='Search application, PID, user or command…',hexpand=True); controls.insert(self.search,-1)
         self.mode=Gtk.DropDown.new_from_strings(['Process tree','Applications (grouped)','Individual processes']); controls.insert(self.mode,-1)
-        self.mine=Gtk.CheckButton(label='Only my tasks'); controls.insert(self.mine,-1)
+        tree_controls=Gtk.Box(spacing=8); controls.insert(tree_controls,-1)
+        self.mine=Gtk.CheckButton(label='Only my tasks',hexpand=True); tree_controls.append(self.mine)
+        self.bulk_toggle=Gtk.Button(icon_name='go-top-symbolic')
+        self.bulk_toggle.connect('clicked',lambda _:self.toggle_all_branches()); tree_controls.append(self.bulk_toggle)
+        self.update_bulk_toggle(False,False)
         actions=Gtk.Box(spacing=8)
         self.end=window.button('End task…',lambda:self.confirm(False),actions); self.end.add_css_class('destructive-action')
         self.force=window.button('Force stop…',lambda:self.confirm(True),actions)
@@ -84,6 +88,8 @@ class ProcessPanel(Gtk.Box):
         self.tree_store=Gio.ListStore.new(Row)
         self.selection=Gtk.SingleSelection.new(self.tree_store); self.selection.set_autoselect(False); self.selection.set_can_unselect(True)
         self.view=Gtk.ColumnView.new(self.selection); self.view.add_css_class('syobs-tasks'); self.view.set_show_row_separators(True)
+        self.view.connect('activate',lambda _,position:self.toggle_branch(self.selection.get_item(position)))
+        for view in (self.view,self.pinned_view): view.connect('unmap',lambda _:self.close_context())
         self.columns={}
         fields=[('Application / task','label',True),('CPU','cpu',False),('Memory (RSS)','memory',False),('Read/s','read',False),('Write/s','write',False),('PID','pid',False),('User','user',False)]
         for title,key,expand in fields:
@@ -199,27 +205,43 @@ class ProcessPanel(Gtk.Box):
         child=item.get_child(); row=item.get_item()
         if row and self.is_highlighted(row.payload): child.add_css_class('syobs-chart-match')
         else: child.remove_css_class('syobs-chart-match')
+    def close_context(self):
+        if self.context_menu: self.context_menu.popdown()
     def show_context(self,item,x,y,pinned=False):
         row=item.get_item()
         if row is None: return
+        view=self.pinned_view if pinned else self.view
         selection=self.pinned_selection if pinned else self.selection
+        point=Graphene.Point(); point.init(x,y)
+        valid,point=item.get_child().compute_point(view,point)
+        if not valid: return
+        self.close_context()
         selection.set_selected(item.get_position())
-        if self.context_menu: self.context_menu.popdown()
-        from gi.repository import Gdk
-        menu=Gtk.Popover(); menu.set_parent(item.get_child()); self.context_menu=menu
-        rect=Gdk.Rectangle(); rect.x=int(x); rect.y=int(y); rect.width=1; rect.height=1; menu.set_pointing_to(rect)
-        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=4); menu.set_child(box)
-        pin=Gtk.Button(label='Unpin from top' if row.payload['key'] in self.pinned else 'Pin to top'); box.append(pin)
-        pin.connect('clicked',lambda _:(menu.popdown(),self.set_pinned(row,row.payload['key'] not in self.pinned)))
+        model=Gio.Menu(); task=Gio.Menu(); controls=Gio.Menu()
+        model.append_section(None,task); model.append_section('Process controls',controls)
+        menu=Gtk.PopoverMenu.new_from_model(model)
+        actions=Gio.SimpleActionGroup(); menu.insert_action_group('task',actions)
+        def entry(section,name,label,callback,enabled=True):
+            action=Gio.SimpleAction.new(name,None); action.set_enabled(enabled); actions.add_action(action)
+            section.append(label,'task.'+name)
+            def activate(*_):
+                menu.popdown()
+                if self.selected_row() is row: callback()
+            action.connect('activate',activate)
+        entry(task,'details','View details',lambda:self.expander.set_expanded(True))
+        if self.mode.get_selected()==TREE and row.disclosure and self.tree_store.find(row)[0]:
+            expand=row.disclosure=='pan-end-symbolic'
+            entry(task,'branch','Expand branch' if expand else 'Collapse branch',lambda:self.toggle_branch(row,expand))
+        pinned_now=row.payload['key'] in self.pinned
+        entry(task,'pin','Unpin from top' if pinned_now else 'Pin to top',lambda:self.set_pinned(row,not pinned_now))
         paused=all(m['state'] in ('T','t') for m in row.payload['members'])
         allowed=self.data_fresh and not self.stopping and processes.can_terminate(row.payload['members'])
-        for label,force,pause in [('Resume' if paused else 'Pause',False,not paused),('Kill',True,None)]:
-            button=Gtk.Button(label=label); button.set_sensitive(allowed); box.append(button)
-            def activate(_,force=force,pause=pause):
-                menu.popdown()
-                # Keep the exact clicked row, even if sampling reorders the list.
-                if self.selected_row() is row: self.confirm(force,pause)
-            button.connect('clicked',activate)
+        entry(controls,'pause','Resume' if paused else 'Pause',lambda:self.confirm(False,not paused),allowed)
+        entry(controls,'kill','Kill',lambda:self.confirm(True),allowed)
+        # Anchor to the table, not a recycled cell that can unbind on refresh.
+        menu.set_parent(view); self.context_menu=menu
+        rect=Gdk.Rectangle(); rect.x=int(point.x); rect.y=int(point.y); rect.width=1; rect.height=1
+        menu.set_pointing_to(rect); menu.set_position(Gtk.PositionType.BOTTOM)
         def closed(popover):
             popover.unparent()
             if self.context_menu is popover: self.context_menu=None
@@ -250,6 +272,7 @@ class ProcessPanel(Gtk.Box):
             def update_tree_cell(*_):
                 tree=not pinned and self.mode.get_selected()==TREE
                 branch=row.branch if tree else ''
+                guide.set_width_chars(min(len(branch),24))
                 guide.set_text(branch); guide.set_visible(bool(branch)); slot.set_visible(tree)
                 toggle.set_visible(tree and bool(row.disclosure))
                 if tree and row.disclosure:
@@ -263,7 +286,6 @@ class ProcessPanel(Gtk.Box):
         item._row_handler=(row,handlers); changed()
     def unbind_cell(self,factory,item):
         self.bound_cells.pop(id(item),None)
-        if self.context_menu and self.context_menu.get_parent()==item.get_child(): self.context_menu.popdown()
         if hasattr(item,'_row_handler'):
             row,handlers=item._row_handler
             for handler in handlers: row.disconnect(handler)
@@ -284,27 +306,49 @@ class ProcessPanel(Gtk.Box):
         shown=self.tree_store if self.mode.get_selected()==TREE else self.filtered
         self.count.set_text(f'{shown.get_n_items()} shown / {len(self.raw)} processes')
     def change_mode(self,*_):
-        model=self.tree_store if self.mode.get_selected()==TREE else self.sorted
+        self.close_context()
+        tree=self.mode.get_selected()==TREE
+        self.bulk_toggle.set_visible(tree)
+        model=self.tree_store if tree else self.sorted
         self.selection.set_model(None)
         self.tree_store.remove_all()
         self.populate()
         self.selection.set_model(model)
-    def toggle_branch(self,row):
-        if self.mode.get_selected()!=TREE or row is None or not row.disclosure: return
-        collapsed=self.search_collapsed if self.query else self.collapsed
-        key=row.payload['key']
-        if key in collapsed: collapsed.remove(key)
+    def collapsed_branches(self):
+        return self.search_collapsed if self.query else self.collapsed
+    def toggle_branch(self,row,expand=None):
+        if self.mode.get_selected()!=TREE or row is None or not row.disclosure or not self.tree_store.find(row)[0]: return
+        collapsed=self.collapsed_branches(); key=row.payload['key']
+        if expand is None: expand=key in collapsed
+        if expand: collapsed.discard(key)
         else: collapsed.add(key)
+        self.refresh_tree()
+    def update_bulk_toggle(self,has_branches,any_expanded):
+        label='Collapse all branches' if any_expanded else 'Expand all branches'
+        self.bulk_toggle.set_icon_name('go-top-symbolic' if any_expanded else 'go-bottom-symbolic')
+        self.bulk_toggle.set_tooltip_text(label)
+        self.bulk_toggle.update_property([Gtk.AccessibleProperty.LABEL],[label])
+        self.bulk_toggle.set_sensitive(has_branches)
+    def projected_tree(self,order,collapsed):
+        uid=os.getuid(); mine=self.mine.get_active()
+        candidates=(row.payload for row in self.items.values() if not mine or row.payload['uid']==uid)
+        return processes.process_tree(candidates,order,self.matches,collapsed)
+    def toggle_all_branches(self):
+        if self.mode.get_selected()!=TREE: return
+        branches={data['key'] for data,_,has_children in self.projected_tree(lambda siblings:siblings,()) if has_children}
+        collapsed=self.collapsed_branches()
+        if branches - collapsed: collapsed.update(branches)
+        else: collapsed.difference_update(branches)
         self.refresh_tree()
     def refresh_tree(self):
         if self.mode.get_selected()!=TREE: return
         sorter=self.view.get_sorter()
         key=cmp_to_key(lambda a,b:int(sorter.compare(self.items[a['key']],self.items[b['key']])))
-        uid=os.getuid(); mine=self.mine.get_active()
-        candidates=(row.payload for row in self.items.values() if not mine or row.payload['uid']==uid)
-        collapsed=self.search_collapsed if self.query else self.collapsed
-        new=[]
-        for data,branch,has_children in processes.process_tree(candidates,lambda siblings:sorted(siblings,key=key),self.matches,collapsed):
+        collapsed=self.collapsed_branches()
+        new=[]; any_expanded=False; has_branches=False
+        for data,branch,has_children in self.projected_tree(lambda siblings:sorted(siblings,key=key),collapsed):
+            has_branches|=has_children
+            any_expanded|=has_children and data['key'] not in collapsed
             row=self.items[data['key']]
             disclosure=('pan-end-symbolic' if data['key'] in collapsed else 'pan-down-symbolic') if has_children else ''
             if row.branch!=branch: row.branch=branch
@@ -318,7 +362,7 @@ class ProcessPanel(Gtk.Box):
         while end>start and new_end>start and old[end-1] is new[new_end-1]:
             end-=1; new_end-=1
         if end>start or new_end>start: self.tree_store.splice(start,end-start,new[start:new_end])
-        self.update_count()
+        self.update_bulk_toggle(has_branches,any_expanded); self.update_count()
     def populate(self):
         was_at_top=self.scroller.get_vadjustment().get_value()<=1
         if self.collapsed or self.search_collapsed:

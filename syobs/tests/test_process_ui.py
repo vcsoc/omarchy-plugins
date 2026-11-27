@@ -13,6 +13,13 @@ import vms
 from device_views import VmPanel
 
 
+def menu_labels(menu):
+    model=menu.get_menu_model()
+    sections=[model.get_item_link(i,'section') for i in range(model.get_n_items())]
+    return [[section.get_item_attribute_value(i,'label',None).get_string()
+             for i in range(section.get_n_items())] for section in sections]
+
+
 @unittest.skipUnless(os.environ.get('SYOBS_GTK_TESTS')=='1','requires a GTK display')
 class ProcessUiTests(unittest.TestCase):
     def test_sort_filter_selection_and_cancel_are_safe(self):
@@ -38,13 +45,15 @@ class ProcessUiTests(unittest.TestCase):
             self.assertFalse(any(item.get_child().has_css_class('syobs-chart-match') for item in panel.bound_cells.values()))
             cell=next(item for item in panel.bound_cells.values() if item.get_item() is selected)
             panel.show_context(cell,5,5); pump()
-            menu=panel.context_menu.get_child()
-            self.assertEqual(menu.get_first_child().get_label(),'Pin to top')
-            self.assertEqual(menu.get_first_child().get_next_sibling().get_label(),'Pause')
-            self.assertEqual(menu.get_last_child().get_label(),'Kill')
-            panel.context_menu.popdown(); pump()
+            menu=panel.context_menu
+            self.assertIsInstance(menu,Gtk.PopoverMenu)
+            self.assertEqual(menu_labels(menu),[['View details','Pin to top'],['Pause','Kill']])
             panel.raw=processes.metrics({111111:task(111111,1),222222:task(222222,50)},old,1,cpus=4); panel.populate(); pump()
             self.assertIs(panel.selection.get_selected_item(),selected)
+            self.assertIs(panel.context_menu,menu)
+            self.assertTrue(menu.activate_action('task.details',None)); pump()
+            self.assertTrue(panel.expander.get_expanded())
+            self.assertIn('PIDs: 111111',panel.details.get_text())
             panel.data_fresh=False; panel.selected_changed()
             self.assertFalse(panel.end.get_sensitive())
             with patch.object(processes,'terminate') as stop:
@@ -202,6 +211,28 @@ class ProcessUiTests(unittest.TestCase):
             raw[11]['start']=21; raw[12]['start']=22; populate()
             self.assertEqual(pids(),[20,10,11,12])
             self.assertEqual(button(11).get_tooltip_text(),'Collapse branch')
+            bulk=panel.bulk_toggle
+            self.assertEqual(bulk.get_tooltip_text(),'Collapse all branches')
+            bulk.emit('clicked'); pump()
+            self.assertEqual(pids(),[20,10])
+            self.assertEqual(bulk.get_tooltip_text(),'Expand all branches')
+            panel.view.emit('activate',1); pump()
+            self.assertEqual(pids(),[20,10,11])  # nested branch was collapsed too
+            bulk.emit('clicked'); pump(); bulk.emit('clicked'); pump()
+            self.assertEqual(pids(),[20,10,11,12])
+            panel.view.emit('activate',3); pump()
+            self.assertEqual(pids(),[20,10,11,12])  # leaf activation is a no-op
+            for label,expected in [('Collapse branch',[20,10,11]),('Expand branch',[20,10,11,12])]:
+                # Open from a metric cell, not just the task name.
+                item=next(item for item in panel.bound_cells.values() if isinstance(item.get_child(),Gtk.Label)
+                          and item.get_item().payload['pid']==11)
+                panel.show_context(item,5,5); pump()
+                menu=panel.context_menu
+                self.assertEqual(menu_labels(menu)[0],['View details',label,'Pin to top'])
+                self.assertTrue(menu.activate_action('task.branch',None)); pump()
+                self.assertEqual(pids(),expected)
+            panel.mode.set_selected(FLAT); pump()
+            self.assertFalse(bulk.get_visible())
         finally: panel.closed=True; window.close(); pump()
 
     def test_dashboard_navigation_and_shared_charts(self):
