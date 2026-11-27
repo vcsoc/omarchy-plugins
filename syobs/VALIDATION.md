@@ -1,4 +1,12 @@
-# Local validation — 0.6.0
+# Local validation - 0.7.0
+
+- All 63 tests passed with GTK display tests enabled, including sibling sorting,
+  ancestor-preserving search, owner filtering, pinning, reparenting, and PID reuse.
+- A display-backed smoke check from the installed release opened the Dashboard
+  in tree mode, rendered visible branch guides, and verified 772 child links
+  across 774 live process rows.
+
+## Earlier validation — 0.6.0
 
 Historical contributor tooltips:
 

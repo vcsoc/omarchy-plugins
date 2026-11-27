@@ -7,7 +7,7 @@ from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from ui import Gtk,GLib,Window
-from process_view import ProcessPanel
+from process_view import ProcessPanel,TREE,GROUPED,FLAT
 import processes
 import vms
 from device_views import VmPanel
@@ -95,7 +95,7 @@ class ProcessUiTests(unittest.TestCase):
             panel.search.set_text('111111'); pump()
             self.assertTrue(panel.select_window_pid(222222)); pump()
             self.assertEqual(panel.pinned_model.get_n_items(),1)
-            self.assertEqual(panel.sorted.get_n_items(),1)
+            self.assertEqual(panel.selection.get_n_items(),2)  # pin is a shortcut; keep the tree intact
             panel.search.set_text('111111'); panel.refilter(); pump()
             self.assertEqual(panel.pinned_model.get_n_items(),1)
             panel.search.set_text(''); panel.refilter(); pump()
@@ -103,6 +103,56 @@ class ProcessUiTests(unittest.TestCase):
             self.assertEqual(panel.search.get_text(),'')
             self.assertFalse(panel.select_window_pid(333333))
             self.assertEqual(panel.selected_row().payload['pid'],222222)
+        finally: panel.closed=True; window.close(); pump()
+
+    def test_default_tree_keeps_ancestry_through_sort_search_pin_and_updates(self):
+        application=Gtk.Application(application_id='org.vcsoc.syobstreetest'); application.register(None)
+        window=Window(application,'SyObs tree test'); panel=ProcessPanel(window); window.set_child(panel); window.present()
+        context=GLib.MainContext.default()
+        def pump():
+            while context.pending(): context.iteration(False)
+        def task(pid,ppid,uid=os.getuid()):
+            return dict(pid=pid,ppid=ppid,start=20,uid=uid,user='test',name=f'Task {pid}',label=f'Task {pid}',exe=f'/test/{pid}',command=f'/test/{pid}',ticks=0,memory=1024,io=(0,0),threads=1,state='S')
+        raw={task['pid']:task for task in (task(10,1,os.getuid()+1),task(11,10),task(12,10),task(13,11),task(20,1))}
+        def populate():
+            panel.raw=processes.metrics(raw,{},0); panel.populate(); pump()
+        def pids():
+            return [panel.selection.get_item(i).payload['pid'] for i in range(panel.selection.get_n_items())]
+        try:
+            populate()
+            self.assertEqual(panel.mode.get_selected(),TREE)
+            self.assertEqual(pids(),[10,11,13,12,20])
+            row=panel.selection.get_item(2)
+            item=next(item for item in panel.bound_cells.values()
+                      if item.get_item() is row and isinstance(item.get_child(),Gtk.Box))
+            self.assertTrue(item.get_child().get_first_child().get_visible())
+            self.assertEqual(item.get_child().get_first_child().get_text(),row.branch)
+            panel.selection.set_selected(2)
+            self.assertEqual([m['pid'] for m in panel.selected_row().payload['members']],[13])
+            panel.sort('pid'); pump()
+            self.assertEqual(pids(),[20,10,12,11,13])
+            self.assertIs(panel.selected_row(),row)
+            panel.search.set_text('Task 13'); panel.refilter(); pump()
+            self.assertEqual(pids(),[10,11,13])
+            self.assertIs(panel.selected_row(),row)
+            panel.mine.set_active(True); pump()
+            self.assertEqual(pids(),[11,13])
+            panel.search.set_text(''); panel.refilter(); panel.mine.set_active(False); pump()
+            panel.set_pinned(row,True); pump()
+            self.assertEqual(pids(),[20,10,12,11,13])
+            self.assertIs(panel.pinned_selection.get_selected_item(),row)
+            panel.set_pinned(row,False); pump()
+            raw[13]['ppid']=20; populate()
+            self.assertEqual(pids(),[20,13,10,12,11])
+            self.assertIs(panel.selected_row(),row)
+            raw[13]['start']+=1; populate()
+            self.assertIsNone(panel.selected_row())
+            panel.mode.set_selected(GROUPED); pump()
+            self.assertEqual(pids(),[20,13,12,11,10])
+            panel.mode.set_selected(FLAT); pump()
+            self.assertEqual(pids(),[20,13,12,11,10])
+            panel.mode.set_selected(TREE); pump()
+            self.assertEqual(pids(),[20,13,10,12,11])
         finally: panel.closed=True; window.close(); pump()
 
     def test_dashboard_navigation_and_shared_charts(self):
@@ -217,7 +267,7 @@ class ProcessUiTests(unittest.TestCase):
             panel.raw=processes.metrics(raw,{},0,cpus=4); panel.populate(); pump()
             busy={pid:{**item,'ticks':pid-10000} for pid,item in raw.items()}
             panel.raw=processes.metrics(busy,raw,1,cpus=4); panel.populate(); pump()
-            self.assertEqual(panel.sorted.get_item(0).payload['pid'],10099)
+            self.assertEqual(panel.selection.get_item(0).payload['pid'],10099)
             self.assertLessEqual(panel.scroller.get_vadjustment().get_value(),1)
             self.assertIsNone(panel.selection.get_selected_item())
         finally: panel.closed=True; window.close(); pump()

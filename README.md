@@ -20,7 +20,7 @@ Each subfolder is an independent plugin. Validate or install only the plugins yo
 | `focus-harbor/` | Focus timer, task labels, completion notifications, local history |
 | `sound-routes/` | Per-playback-stream output selection, volume, mute, default output |
 | `screen-atlas/` | Monitor/workspace lists, app focus, workspace transfers |
-| `syobs/` | Task-first console with historical graph contributor tooltips, independent GPU/VM polling, and confirmed stop controls (0.6.0) |
+| `syobs/` | Task-first console with a default process tree, historical graph contributor tooltips, and confirmed stop controls (0.7.0) |
 | `recall-lens/` | Manual screenshot capture, local OCR indexing/search, deletion |
 | `automation-studio/` | Opt-in display/power transition rules and allowlisted actions |
 | `theme-workshop/` | Searchable screenshot gallery, palette/wallpaper mock-ups, apply and rollback (0.2.0) |

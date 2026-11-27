@@ -2,6 +2,7 @@
 from ui import Gtk,Gio,GLib
 from gi.repository import GObject
 import os
+from functools import cmp_to_key
 import processes
 import window_picker
 
@@ -27,6 +28,10 @@ class ResourceCard(Gtk.Button):
 
 class Row(GObject.Object):
     payload=GObject.Property(type=object)
+    branch=GObject.Property(type=str,default='')
+
+
+TREE, GROUPED, FLAT=range(3)
 
 
 class ProcessPanel(Gtk.Box):
@@ -56,7 +61,7 @@ class ProcessPanel(Gtk.Box):
         self.alert=Gtk.Label(label='Collecting a second sample to identify busy applications…',xalign=0,wrap=True); self.alert.add_css_class('syobs-alert'); self.append(self.alert)
         controls=Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,min_children_per_line=1,max_children_per_line=3,column_spacing=8,row_spacing=4); self.append(controls)
         self.search=Gtk.SearchEntry(placeholder_text='Search application, PID, user or command…',hexpand=True); controls.insert(self.search,-1)
-        self.mode=Gtk.DropDown.new_from_strings(['Applications (grouped)','Individual processes']); controls.insert(self.mode,-1)
+        self.mode=Gtk.DropDown.new_from_strings(['Process tree','Applications (grouped)','Individual processes']); controls.insert(self.mode,-1)
         self.mine=Gtk.CheckButton(label='Only my tasks'); controls.insert(self.mine,-1)
         actions=Gtk.Box(spacing=8)
         self.end=window.button('End task…',lambda:self.confirm(False),actions); self.end.add_css_class('destructive-action')
@@ -73,7 +78,8 @@ class ProcessPanel(Gtk.Box):
         self.pinned_sorted=Gtk.SortListModel.new(self.pinned_model,None)
         self.pinned_selection=Gtk.SingleSelection.new(self.pinned_sorted); self.pinned_selection.set_autoselect(False); self.pinned_selection.set_can_unselect(True)
         self.pinned_view=Gtk.ColumnView.new(self.pinned_selection); self.pinned_view.add_css_class('syobs-tasks'); self.pinned_view.set_show_row_separators(True)
-        self.selection=Gtk.SingleSelection.new(self.sorted); self.selection.set_autoselect(False); self.selection.set_can_unselect(True)
+        self.tree_store=Gio.ListStore.new(Row)
+        self.selection=Gtk.SingleSelection.new(self.tree_store); self.selection.set_autoselect(False); self.selection.set_can_unselect(True)
         self.view=Gtk.ColumnView.new(self.selection); self.view.add_css_class('syobs-tasks'); self.view.set_show_row_separators(True)
         self.columns={}
         fields=[('Application / task','label',True),('CPU','cpu',False),('Memory (RSS)','memory',False),('Read/s','read',False),('Write/s','write',False),('PID','pid',False),('User','user',False)]
@@ -86,7 +92,7 @@ class ProcessPanel(Gtk.Box):
             sorter=Gtk.CustomSorter.new(lambda a,b,*_,key=key:self.compare(a.payload,b.payload,key)); column.set_sorter(sorter)
             self.view.append_column(column); self.columns[key]=column
             pinned_factory=Gtk.SignalListItemFactory()
-            pinned_factory.connect('setup',self.setup_cell,key); pinned_factory.connect('bind',self.bind_cell,key); pinned_factory.connect('unbind',self.unbind_cell)
+            pinned_factory.connect('setup',self.setup_cell,key,True); pinned_factory.connect('bind',self.bind_cell,key,True); pinned_factory.connect('unbind',self.unbind_cell)
             pinned_column=Gtk.ColumnViewColumn.new(title,pinned_factory); pinned_column.set_resizable(True); pinned_column.set_expand(expand); self.pinned_view.append_column(pinned_column)
         self.sorted.set_sorter(self.view.get_sorter()); self.pinned_sorted.set_sorter(self.view.get_sorter()); self.sort('cpu')
         self.pinned_view.set_visible(False); self.append(self.pinned_view)
@@ -99,7 +105,8 @@ class ProcessPanel(Gtk.Box):
         self.expander.set_child(detail_scroll); self.append(self.expander)
         self.search.connect('search-changed',lambda _:self.refilter())
         self.mine.connect('toggled',lambda _:self.refilter())
-        self.mode.connect('notify::selected',lambda *_:self.populate())
+        self.mode.connect('notify::selected',self.change_mode)
+        self.view.get_sorter().connect('changed',lambda *_:self.refresh_tree())
         self.selection.connect('notify::selected-item',lambda *_:self.selection_changed(self.selection,self.pinned_selection))
         self.pinned_selection.connect('notify::selected-item',lambda *_:self.selection_changed(self.pinned_selection,self.selection))
         self.filtered.connect('items-changed',lambda *_:self.update_count())
@@ -135,8 +142,8 @@ class ProcessPanel(Gtk.Box):
         self.unpinned_filter.changed(Gtk.FilterChange.DIFFERENT)
         self.pinned_filter.changed(Gtk.FilterChange.DIFFERENT)
         self.pinned_view.set_visible(self.pinned_model.get_n_items()>0)
-        model=self.pinned_sorted if pinned else self.sorted
         selection=self.pinned_selection if pinned else self.selection
+        model=selection.get_model()
         for index in range(model.get_n_items()):
             if model.get_item(index) is row:
                 selection.set_selected(index); break
@@ -146,7 +153,7 @@ class ProcessPanel(Gtk.Box):
         if hasattr(self,'scroller'): GLib.idle_add(self.scroll_top)
     def scroll_top(self):
         if self.closed: return False
-        if self.sorted.get_n_items() and hasattr(self.view,'scroll_to'):
+        if self.selection.get_n_items() and hasattr(self.view,'scroll_to'):
             self.view.scroll_to(0,None,Gtk.ListScrollFlags.NONE,None)
         else: self.scroller.get_vadjustment().set_value(0)
         return False
@@ -155,17 +162,19 @@ class ProcessPanel(Gtk.Box):
         if isinstance(x,str): x=x.casefold(); y=y.casefold()
         else: x=-1 if x is None else x; y=-1 if y is None else y
         return Gtk.Ordering.SMALLER if x<y else Gtk.Ordering.LARGER if x>y else Gtk.Ordering.EQUAL
-    def setup_cell(self,factory,item,key):
+    def setup_cell(self,factory,item,key,pinned=False):
         label=Gtk.Label(xalign=0 if key in ('label','user') else 1,ellipsize=3)
         label.add_css_class('syobs-task-cell')
         label.set_width_chars(20 if key=='label' else 10 if key in ('memory','read','write') else 6)
         label.set_max_width_chars(50 if key=='label' else 18)
         if key=='label':
-            box=Gtk.Box(spacing=6); icon=Gtk.Image.new_from_icon_name('application-x-executable-symbolic'); icon.set_pixel_size(16); box.append(icon)
+            box=Gtk.Box(spacing=6)
+            guide=Gtk.Label(xalign=0,ellipsize=3,max_width_chars=24,visible=False); guide.add_css_class('monospace'); guide.add_css_class('syobs-muted'); box.append(guide)
+            icon=Gtk.Image.new_from_icon_name('application-x-executable-symbolic'); icon.set_pixel_size(16); box.append(icon)
             label.remove_css_class('syobs-task-cell'); box.append(label); box.add_css_class('syobs-task-cell'); item.set_child(box)
         else: item.set_child(label)
         gesture=Gtk.GestureClick.new(); gesture.set_button(3)
-        gesture.connect('pressed',lambda gesture,n,x,y:self.show_context(item,x,y))
+        gesture.connect('pressed',lambda gesture,n,x,y:self.show_context(item,x,y,pinned))
         item.get_child().add_controller(gesture)
     def highlight_contributors(self,identities):
         identities=frozenset(identities)
@@ -173,8 +182,8 @@ class ProcessPanel(Gtk.Box):
         self.highlighted=identities
         for item in self.bound_cells.values(): self.highlight_cell(item)
         # Reveal a match without changing the selected action target or filters.
-        for index in range(self.sorted.get_n_items()):
-            if self.is_highlighted(self.sorted.get_item(index).payload):
+        for index in range(self.selection.get_n_items()):
+            if self.is_highlighted(self.selection.get_item(index).payload):
                 if hasattr(self.view,'scroll_to'): self.view.scroll_to(index,None,Gtk.ListScrollFlags.NONE,None)
                 break
     def is_highlighted(self,data):
@@ -183,10 +192,10 @@ class ProcessPanel(Gtk.Box):
         child=item.get_child(); row=item.get_item()
         if row and self.is_highlighted(row.payload): child.add_css_class('syobs-chart-match')
         else: child.remove_css_class('syobs-chart-match')
-    def show_context(self,item,x,y):
+    def show_context(self,item,x,y,pinned=False):
         row=item.get_item()
         if row is None: return
-        selection=self.pinned_selection if row.payload['key'] in self.pinned else self.selection
+        selection=self.pinned_selection if pinned else self.selection
         selection.set_selected(item.get_position())
         if self.context_menu: self.context_menu.popdown()
         from gi.repository import Gdk
@@ -214,39 +223,76 @@ class ProcessPanel(Gtk.Box):
         if key=='cpu': return '…' if value is None else prefix+f'{value:.1f}%'
         if key in ('memory','read','write'): return prefix+size(value)+('/s' if key!='memory' and value is not None else '')
         return str(value)
-    def bind_cell(self,factory,item,key):
+    def bind_cell(self,factory,item,key,pinned=False):
         row=item.get_item(); child=item.get_child()
         label=child.get_last_child() if key=='label' else child
         def changed(*_):
             data=row.payload; label.set_text(self.cell_text(data,key))
             if key=='label':
                 icon='computer-symbolic' if data.get('vm') or data['label'].startswith('Virtual machine') else 'web-browser-symbolic' if any(name in data['label'].lower() for name in ('chromium','chrome','firefox')) else 'system-run-symbolic' if data['uid']==0 else 'application-x-executable-symbolic'
-                child.get_first_child().set_from_icon_name(icon)
+                child.get_first_child().get_next_sibling().set_from_icon_name(icon)
                 if data['count']>1: label.set_text(data['label']+f" ({data['count']})")
             label.set_tooltip_text(data['command'] if key=='label' else self.cell_text(data,key))
             if key=='cpu' and (data['cpu'] or 0)>=20: label.add_css_class('syobs-critical')
             else: label.remove_css_class('syobs-critical')
             self.highlight_cell(item)
         self.bound_cells[id(item)]=item
-        item._row_handler=(row,row.connect('notify::payload',changed)); changed()
+        handlers=[row.connect('notify::payload',changed)]
+        if key=='label':
+            guide=child.get_first_child()
+            def update_guide(*_):
+                branch=row.branch if not pinned and self.mode.get_selected()==TREE else ''
+                guide.set_text(branch); guide.set_visible(bool(branch))
+            handlers.append(row.connect('notify::branch',update_guide)); update_guide()
+        item._row_handler=(row,handlers); changed()
     def unbind_cell(self,factory,item):
         self.bound_cells.pop(id(item),None)
         if self.context_menu and self.context_menu.get_parent()==item.get_child(): self.context_menu.popdown()
         if hasattr(item,'_row_handler'):
-            row,handler=item._row_handler; row.disconnect(handler); del item._row_handler
+            row,handlers=item._row_handler
+            for handler in handlers: row.disconnect(handler)
+            del item._row_handler
     def matches(self,data):
         if self.mine.get_active() and data['uid']!=os.getuid(): return False
+        if not self.query: return True
         haystack=' '.join([data['label'],data['command'],data['user'],*[str(m['pid']) for m in data['members']]])
         if data.get('vm'): haystack+=' '+data['vm']['name']
         return self.query in haystack.casefold()
     def refilter(self):
-        self.query=self.search.get_text().strip().casefold(); self.filter.changed(Gtk.FilterChange.DIFFERENT); self.pinned_view.set_visible(self.pinned_model.get_n_items()>0); self.update_count(); self.selected_changed()
+        self.query=self.search.get_text().strip().casefold(); self.filter.changed(Gtk.FilterChange.DIFFERENT); self.refresh_tree(); self.update_count(); self.selected_changed()
     def update_count(self):
         if not hasattr(self,'count'): return
-        self.count.set_text(f'{self.filtered.get_n_items()} shown / {len(self.raw)} processes')
+        shown=self.tree_store if self.mode.get_selected()==TREE else self.filtered
+        self.count.set_text(f'{shown.get_n_items()} shown / {len(self.raw)} processes')
+    def change_mode(self,*_):
+        model=self.tree_store if self.mode.get_selected()==TREE else self.sorted
+        self.selection.set_model(None)
+        self.tree_store.remove_all()
+        self.populate()
+        self.selection.set_model(model)
+    def refresh_tree(self):
+        if self.mode.get_selected()!=TREE: return
+        sorter=self.view.get_sorter()
+        key=cmp_to_key(lambda a,b:int(sorter.compare(self.items[a['key']],self.items[b['key']])))
+        uid=os.getuid(); mine=self.mine.get_active()
+        candidates=(row.payload for row in self.items.values() if not mine or row.payload['uid']==uid)
+        new=[]
+        for data,branch in processes.process_tree(candidates,lambda siblings:sorted(siblings,key=key),self.matches):
+            row=self.items[data['key']]
+            if row.branch!=branch: row.branch=branch
+            new.append(row)
+        # Replace only the changed span, in one notification so GTK can keep
+        # the selected object even if it moves to a different parent or index.
+        old=list(self.tree_store)
+        start=0; end=len(old); new_end=len(new)
+        while start<min(end,new_end) and old[start] is new[start]: start+=1
+        while end>start and new_end>start and old[end-1] is new[new_end-1]:
+            end-=1; new_end-=1
+        if end>start or new_end>start: self.tree_store.splice(start,end-start,new[start:new_end])
+        self.update_count()
     def populate(self):
         was_at_top=self.scroller.get_vadjustment().get_value()<=1
-        rows=processes.group_applications(self.raw) if self.mode.get_selected()==0 else self.raw
+        rows=processes.group_applications(self.raw) if self.mode.get_selected()==GROUPED else self.raw
         incoming={data['key']:data for data in rows}
         # Preserve object identities: sorting must not silently change which
         # task the user selected when another process becomes the CPU leader.

@@ -82,6 +82,41 @@ def metrics(current,previous,elapsed,cpus=None):
     return rows
 
 
+def process_tree(rows, order, matches):
+    """Yield (process, branch guide) in depth-first order, sorting only siblings."""
+    by_pid={row['pid']:row for row in rows}
+    parents={}
+    for pid,row in by_pid.items():
+        parent=by_pid.get(row['ppid'])
+        # A missing parent or a newer process with a reused PID is not a link.
+        if parent and parent['pid']!=pid and parent['start']<=row['start']:
+            parents[pid]=parent['pid']
+    checked=set()
+    for pid in parents.copy():
+        path=set()
+        while pid in parents and pid not in checked:
+            if pid in path:  # Non-atomic samples can disagree about ancestry.
+                del parents[pid]
+                break
+            path.add(pid); pid=parents[pid]
+        checked.update(path)
+    visible=set()
+    for pid,row in by_pid.items():
+        if not matches(row): continue
+        while pid is not None and pid not in visible:
+            visible.add(pid); pid=parents.get(pid)
+    children={}
+    for pid in by_pid:
+        if pid in visible: children.setdefault(parents.get(pid),[]).append(by_pid[pid])
+    stack=[(row,'',None) for row in reversed(order(children.get(None,[])))]
+    while stack:
+        row,prefix,last=stack.pop()
+        yield row,prefix+('\u2514\u2500' if last else '\u251c\u2500') if last is not None else ''
+        nested=order(children.get(row['pid'],[]))
+        continuation=prefix+('  ' if last else '\u2502 ') if last is not None else ''
+        stack.extend((nested[i],continuation,i==len(nested)-1) for i in range(len(nested)-1,-1,-1))
+
+
 def group_applications(rows):
     """Group same-executable parent/child trees, not unrelated app instances."""
     by_pid={row['pid']:row for row in rows}; groups={}

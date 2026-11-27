@@ -2,7 +2,7 @@
 
 A Task Manager-style dashboard for quickly finding CPU and memory hogs, inspecting running applications, and explicitly stopping your own tasks. Includes six live performance graphs.
 
-Independent Omarchy plugin, release **0.6.0**. Uses a standalone GTK4 application launched from an Omarchy bar widget; it does not depend on other plugins in this repository.
+Independent Omarchy plugin, release **0.7.0**. Uses a standalone GTK4 application launched from an Omarchy bar widget; it does not depend on other plugins in this repository.
 
 ## Install
 
@@ -32,7 +32,8 @@ python3 app.py
 - Right-click any task cell for **Pause** (SIGSTOP), **Resume** (SIGCONT, for stopped tasks), and **Kill** (SIGKILL). Actions require confirmation, fresh data and ownership checks; protected/other-user tasks remain read-only. Paused tasks retain locks/resources, so avoid pausing desktop/session components.
 
 - A compact resource strip replaces the large cards. Navigation is on the left: **Dashboard**, **Tasks**, **System**, **Graphics**, **Virtual machines**. Narrow tiled windows prioritize CPU, memory and GPU in the strip; full readings remain on their respective pages. GPU shows the busiest readable device; click it to open per-device graphs. Click **CPU** or **Memory** to put the biggest consumers at the top. The banner calls out the largest CPU/memory consumers, high temperature and swap usage.
-- Applications are grouped by related same-executable parent/child trees (including browser children), not merely by name. Independent instances remain separate. Switch to **Individual processes** for PID-level inspection, such as a busy Chromium GPU process.
+- **Process tree** is the default on Dashboard and Tasks. Each readable process has its own row; branch guides connect children to their sampled parent, even across different executables. Sorting reorders siblings without breaking branches. Search keeps the ancestors of matching rows visible; **Only my tasks** still hides other users' processes. Pinning adds a shortcut at the top without moving the process out of its branch.
+- Switch to **Applications (grouped)** to combine related same-executable processes, or to **Individual processes** to rank all PIDs in one flat list. In the tree, task actions target only the selected process, not its descendants.
 - Click any column heading to sort: application name, CPU, resident memory, disk read/write rate or PID. Dense single-line rows show icons, counts beside application names, and a sortable User column. The top of the CPU list stays at the top after sampling warms up; GTK scroll anchoring no longer strands it among idle processes. Search names, PIDs, users and command lines. **Only my tasks** hides other users' processes; the default shows every readable process.
 - Select a task to see its command, executable, member PIDs, threads and core-equivalent CPU use. Selection follows task identity as the list reorders, not the row position.
 - **Press and hold** the target icon beside Refresh, **drag onto an app or popup**, then **release**. SyObs selects the owning task at the release position. Neither hovering nor pressing the icon alone selects anything. The release may remain with SyObs because Wayland holds the pointer grab during a drag; SyObs never sends a synthetic click to the target app. Release within 20 seconds or the watcher cancels automatically.
@@ -86,6 +87,10 @@ GPU process/device probes are not atomic; tooltips describe their interval and l
 - Cairo rendering is the default to avoid allocating another GPU rendering context. Set `GSK_RENDERER` explicitly before launch to override it. GPU monitoring itself can still wake a discrete GPU.
 
 This is locally tested operator software, **not certified safety-critical or high-availability software**. Tests cover selection identity, confirmation cancellation, PID reuse, stale data, blocked probes, bounded polling, and pause/refresh/shutdown behavior. Local soak and resource measurements do not establish production uptime guarantees.
+
+## Changelog
+
+- **0.7.0:** Open the Dashboard and Tasks table as a fully expanded parent/child process tree. Keep grouped and flat modes available.
 
 ## Storage and privacy
 

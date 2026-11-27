@@ -31,6 +31,18 @@ class ProcessTests(unittest.TestCase):
         current=process(); current['io']=None
         row=p.metrics({120:current},{120:process()},1)[0]
         self.assertIsNone(row['read']); self.assertIsNone(row['write'])
+    def test_tree_links_different_executables_and_keeps_search_ancestors(self):
+        rows=[process(14,10),process(13,12),process(10),process(12,10,exe='/usr/bin/python'),process(20,99)]
+        order=lambda siblings:sorted(siblings,key=lambda row:row['pid'])
+        def tree(matches):
+            return [(row['pid'],branch) for row,branch in p.process_tree(rows,order,matches)]
+        self.assertEqual(tree(lambda _:True),[(10,''),(12,'\u251c\u2500'),(13,'\u2502 \u2514\u2500'),(14,'\u2514\u2500'),(20,'')])
+        self.assertEqual(tree(lambda row:row['pid']==13),[(10,''),(12,'\u2514\u2500'),(13,'  \u2514\u2500')])
+    def test_tree_keeps_roots_for_reused_pids_and_breaks_cycles(self):
+        rows=[process(10,11),process(11,10),process(12,20),process(20,start=30),process(30,30)]
+        tree=list(p.process_tree(rows,lambda siblings:siblings,lambda _:True))
+        self.assertEqual([row['pid'] for row,_ in tree],[10,11,12,20,30])
+        self.assertEqual([row['pid'] for row,branch in tree if not branch],[10,12,20,30])
     def test_groups_related_children_but_not_other_browser_instances(self):
         raw={n['pid']:n for n in (process(),process(121,120),process(122,121),process(200))}
         groups=p.group_applications(p.metrics(raw,raw,1))
